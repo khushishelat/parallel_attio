@@ -1,0 +1,95 @@
+import {Button, Forms, showToast, useForm} from "attio/client"
+import createMonitorAndUpdateCompany from "../parallel/monitors/create-monitor-and-update-company.server"
+
+const formSchema = {
+    query: Forms.string(),
+    cadence: Forms.string(),
+    companyRecordId: Forms.string(),
+    companyName: Forms.string(),
+    webhookUrl: Forms.string(),
+    createdBy: Forms.string().optional(),
+}
+
+export function CreateMonitorDialog({
+    companyRecordId,
+    companyName,
+    webhookUrl,
+    createdBy = "attio-user",
+    onDone,
+}: {
+    companyRecordId: string
+    companyName: string
+    webhookUrl: string
+    createdBy?: string
+    onDone: () => void
+}) {
+    const defaultQuery = `Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`
+
+    const {Form, TextInput, SubmitButton} = useForm(formSchema, {
+        companyRecordId,
+        companyName,
+        webhookUrl,
+        query: defaultQuery,
+        cadence: "daily",
+        createdBy,
+    })
+
+    return (
+        <Form
+            onSubmit={async (values) => {
+                try {
+                    // Create monitor and update company
+                    const {hideToast: hideCreatingToast} = await showToast({
+                        title: "Creating monitor...",
+                        dismissable: false,
+                        variant: "neutral",
+                    })
+
+                    await createMonitorAndUpdateCompany(
+                        {
+                            query: values.query,
+                            cadence: values.cadence as "hourly" | "daily" | "weekly",
+                            webhook: {
+                                url: values.webhookUrl,
+                                event_types: [
+                                    "monitor.event.detected",
+                                    "monitor.execution.completed",
+                                    "monitor.execution.failed",
+                                ],
+                            },
+                            metadata: {
+                                company_record_id: values.companyRecordId,
+                                company_name: values.companyName,
+                                created_by: values.createdBy || "attio-user",
+                            },
+                        },
+                        values.companyRecordId
+                    )
+
+                    await hideCreatingToast()
+
+                    await showToast({
+                        title: "Monitor created",
+                        text: "Updates will appear in News Updates.",
+                        variant: "success",
+                    })
+
+                    onDone()
+                } catch (error) {
+                    await showToast({
+                        variant: "error",
+                        title: "Failed to create monitor",
+                        text: error instanceof Error ? error.message : undefined,
+                    })
+                }
+            }}
+        >
+            <TextInput label="Query" name="query" placeholder="Enter monitoring query..." />
+
+            <TextInput label="Cadence" name="cadence" placeholder="daily, weekly, or hourly" />
+
+            <Button label="Cancel" variant="secondary" onClick={onDone} keyboardHint="esc" />
+            <SubmitButton label="Create Monitor" />
+        </Form>
+    )
+}

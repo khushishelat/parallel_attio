@@ -1,11 +1,12 @@
 import type {App} from "attio"
 
-import {helloWorldAction} from "./hello-world-action"
+import {companyCreateMonitorAction} from "./record/actions/company-create-monitor-action"
+import {testParallelConnectionAction} from "./record/actions/test-parallel-connection-action"
 
 export const app: App = {
     record: {
         /** @see https://docs.attio.com/sdk/entry-points/record-action  */
-        actions: [helloWorldAction],
+        actions: [companyCreateMonitorAction, testParallelConnectionAction],
         /** @see https://docs.attio.com/sdk/entry-points/bulk-record-action */
         bulkActions: [],
         /** @see https://docs.attio.com/sdk/entry-points/record-widget */
