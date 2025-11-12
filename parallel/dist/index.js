@@ -4400,10 +4400,10 @@
           root_domain: external_exports.string()
         })
       ).optional(),
-      parallel_monitor_id: external_exports.array(textAttributeSchema).optional(),
-      monitor_status: external_exports.array(selectAttributeSchema).optional(),
-      last_news_check: external_exports.array(dateAttributeSchema).optional(),
-      news_updates: external_exports.array(textAttributeSchema).optional()
+      pws_monitor_id: external_exports.array(textAttributeSchema).optional(),
+      pws_monitor_status: external_exports.array(selectAttributeSchema).optional(),
+      pws_last_news_check: external_exports.array(dateAttributeSchema).optional(),
+      pws_news_updates: external_exports.array(textAttributeSchema).optional()
     })
   });
   function getActiveValue(values) {
@@ -4527,9 +4527,9 @@
         }
         const company = await get_company_default(recordId);
         const companyName = getTextValue(company.values.name) || "this company";
-        const existingMonitorId = getTextValue(company.values.parallel_monitor_id);
+        const existingMonitorId = getTextValue(company.values.pws_monitor_id);
         if (existingMonitorId) {
-          const monitorStatus = company.values.monitor_status?.[0]?.option?.title;
+          const monitorStatus = company.values.pws_monitor_status?.[0]?.option?.title;
           await (0, import_client2.showToast)({
             title: "Monitor already active",
             text: `Status: ${monitorStatus || "unknown"}`,
@@ -4652,7 +4652,7 @@ Key length: ${info.keyLength}`
   };
   var app_settings_default = settingsSchema;
 
-  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-39213-vdIFhLU1X3XT-.js
+  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-89473-t48ccXnHVIjU-.js
   registerSettingsSchema(app_settings_default);
   var recordActions = app?.record?.actions;
   var bulkRecordActions = app?.record?.bulkActions;

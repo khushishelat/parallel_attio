@@ -13,37 +13,71 @@ interface UpdateCompanyParams {
  * Only updates fields that are provided
  */
 export default async function updateCompany(params: UpdateCompanyParams): Promise<void> {
-    const data: Record<string, unknown> = {}
+    const values: Record<string, unknown> = {}
 
     if (params.parallelMonitorId !== undefined) {
-        data.parallel_monitor_id = params.parallelMonitorId
+        values.pws_monitor_id = {value: params.parallelMonitorId}
     }
 
     if (params.monitorStatus !== undefined) {
-        data.monitor_status = params.monitorStatus
+        values.pws_monitor_status = {option: params.monitorStatus}
     }
 
     if (params.lastNewsCheck !== undefined) {
-        data.last_news_check = params.lastNewsCheck
+        values.pws_last_news_check = {value: params.lastNewsCheck}
     }
 
     if (params.newsUpdates !== undefined) {
-        data.news_updates = params.newsUpdates
+        values.pws_news_updates = {value: params.newsUpdates}
     }
 
-    const response = await fetch(
-        `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
-        {
-            method: "PATCH",
-            headers: {
-                Authorization: `Bearer ${ATTIO_API_TOKEN}`,
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({values: data}),
-        }
-    )
+    const requestBody = {
+        data: {
+            values,
+        },
+    }
 
-    if (!response.ok) {
-        throw new Error(`Failed to update company: ${response.statusText}`)
+    console.log("Updating company in Attio:", {
+        recordId: params.recordId,
+        values: values,
+    })
+
+    try {
+        const response = await fetch(
+            `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
+            {
+                method: "PATCH",
+                headers: {
+                    Authorization: `Bearer ${ATTIO_API_TOKEN}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(requestBody),
+            }
+        )
+
+        if (!response.ok) {
+            let errorBody: unknown
+            try {
+                errorBody = await response.json()
+            } catch {
+                errorBody = {statusText: response.statusText}
+            }
+
+            console.error("❌ Attio API error:", {
+                status: response.status,
+                statusText: response.statusText,
+                errorBody,
+                requestBody,
+            })
+
+            throw new Error(
+                `Failed to update company (${response.status}): ${JSON.stringify(errorBody)}`
+            )
+        }
+
+        console.log("✓ Company updated successfully in Attio")
+    } catch (error) {
+        console.error("Failed to update company:", error)
+        throw error
     }
 }

@@ -203,7 +203,7 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
         }
 
         // Get current news updates
-        const currentNews = getTextValue(company.values.news_updates)
+        const currentNews = getTextValue(company.values.pws_news_updates)
 
         // Process each event in the group
         for (const event of eventGroup.events) {

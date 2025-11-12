@@ -48,10 +48,10 @@ export const attioCompanySchema = z.object({
                 })
             )
             .optional(),
-        parallel_monitor_id: z.array(textAttributeSchema).optional(),
-        monitor_status: z.array(selectAttributeSchema).optional(),
-        last_news_check: z.array(dateAttributeSchema).optional(),
-        news_updates: z.array(textAttributeSchema).optional(),
+        pws_monitor_id: z.array(textAttributeSchema).optional(),
+        pws_monitor_status: z.array(selectAttributeSchema).optional(),
+        pws_last_news_check: z.array(dateAttributeSchema).optional(),
+        pws_news_updates: z.array(textAttributeSchema).optional(),
     }),
 })
 

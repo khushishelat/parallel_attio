@@ -26,11 +26,11 @@ export const companyCreateMonitorAction: App.Record.Action = {
             // Fetch company
             const company = await getCompany(recordId)
             const companyName = getTextValue(company.values.name) || "this company"
-            const existingMonitorId = getTextValue(company.values.parallel_monitor_id)
+            const existingMonitorId = getTextValue(company.values.pws_monitor_id)
 
             // Check if monitor already exists
             if (existingMonitorId) {
-                const monitorStatus = company.values.monitor_status?.[0]?.option?.title
+                const monitorStatus = company.values.pws_monitor_status?.[0]?.option?.title
 
                 await showToast({
                     title: "Monitor already active",

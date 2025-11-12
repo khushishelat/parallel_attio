@@ -265,32 +265,61 @@ __export(update_company_server_exports, {
   default: () => updateCompany
 });
 async function updateCompany(params) {
-  const data = {};
+  const values = {};
   if (params.parallelMonitorId !== void 0) {
-    data.parallel_monitor_id = params.parallelMonitorId;
+    values.pws_monitor_id = { value: params.parallelMonitorId };
   }
   if (params.monitorStatus !== void 0) {
-    data.monitor_status = params.monitorStatus;
+    values.pws_monitor_status = { option: params.monitorStatus };
   }
   if (params.lastNewsCheck !== void 0) {
-    data.last_news_check = params.lastNewsCheck;
+    values.pws_last_news_check = { value: params.lastNewsCheck };
   }
   if (params.newsUpdates !== void 0) {
-    data.news_updates = params.newsUpdates;
+    values.pws_news_updates = { value: params.newsUpdates };
   }
-  const response = await fetch(
-    `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
-    {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${import_server4.ATTIO_API_TOKEN}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ values: data })
+  const requestBody = {
+    data: {
+      values
     }
-  );
-  if (!response.ok) {
-    throw new Error(`Failed to update company: ${response.statusText}`);
+  };
+  console.log("Updating company in Attio:", {
+    recordId: params.recordId,
+    values
+  });
+  try {
+    const response = await fetch(
+      `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${import_server4.ATTIO_API_TOKEN}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(requestBody)
+      }
+    );
+    if (!response.ok) {
+      let errorBody;
+      try {
+        errorBody = await response.json();
+      } catch {
+        errorBody = { statusText: response.statusText };
+      }
+      console.error("\u274C Attio API error:", {
+        status: response.status,
+        statusText: response.statusText,
+        errorBody,
+        requestBody
+      });
+      throw new Error(
+        `Failed to update company (${response.status}): ${JSON.stringify(errorBody)}`
+      );
+    }
+    console.log("\u2713 Company updated successfully in Attio");
+  } catch (error) {
+    console.error("Failed to update company:", error);
+    throw error;
   }
 }
 var import_server4;
@@ -4461,10 +4490,10 @@ var init_schemas = __esm({
             root_domain: external_exports.string()
           })
         ).optional(),
-        parallel_monitor_id: external_exports.array(textAttributeSchema).optional(),
-        monitor_status: external_exports.array(selectAttributeSchema).optional(),
-        last_news_check: external_exports.array(dateAttributeSchema).optional(),
-        news_updates: external_exports.array(textAttributeSchema).optional()
+        pws_monitor_id: external_exports.array(textAttributeSchema).optional(),
+        pws_monitor_status: external_exports.array(selectAttributeSchema).optional(),
+        pws_last_news_check: external_exports.array(dateAttributeSchema).optional(),
+        pws_news_updates: external_exports.array(textAttributeSchema).optional()
       })
     });
   }
@@ -4513,7 +4542,7 @@ async function findCompanyByMonitor(monitorId) {
     body: JSON.stringify({
       filters: [
         {
-          attribute: "parallel_monitor_id",
+          attribute: "pws_monitor_id",
           equals: monitorId
         }
       ],
@@ -4546,41 +4575,54 @@ __export(ensure_company_attributes_server_exports, {
 async function ensureCompanyAttributes() {
   const attributes = [
     {
-      slug: "parallel_monitor_id",
+      api_slug: "pws_monitor_id",
       type: "text",
       title: "Parallel Monitor ID",
       description: "The ID of the active Parallel monitor for this company",
-      is_multiselect: false
+      is_required: false,
+      is_unique: false,
+      is_multiselect: false,
+      config: {}
     },
     {
-      slug: "monitor_status",
+      api_slug: "pws_monitor_status",
       type: "select",
       title: "Monitor Status",
       description: "Current status of the Parallel monitor",
+      is_required: false,
+      is_unique: false,
       is_multiselect: false,
-      options: [
-        { title: "none", color: "gray" },
-        { title: "active", color: "green" },
-        { title: "paused", color: "yellow" },
-        { title: "failed", color: "red" }
-      ]
+      config: {
+        options: [
+          { title: "none", color: "gray" },
+          { title: "active", color: "green" },
+          { title: "paused", color: "yellow" },
+          { title: "failed", color: "red" }
+        ]
+      }
     },
     {
-      slug: "last_news_check",
+      api_slug: "pws_last_news_check",
       type: "date",
       title: "Last News Check",
       description: "Last time the Parallel monitor checked for news",
-      is_multiselect: false
+      is_required: false,
+      is_unique: false,
+      is_multiselect: false,
+      config: {}
     },
     {
-      slug: "news_updates",
+      api_slug: "pws_news_updates",
       type: "text",
       title: "News Updates",
       description: "Markdown log of news updates from Parallel monitor",
+      is_required: false,
+      is_unique: false,
       is_multiselect: false,
-      is_writable: true
+      config: {}
     }
   ];
+  console.log("Ensuring company attributes exist...");
   for (const attribute of attributes) {
     try {
       const response = await fetch("https://api.attio.com/v2/objects/companies/attributes", {
@@ -4589,19 +4631,106 @@ async function ensureCompanyAttributes() {
           Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(attribute)
+        body: JSON.stringify({
+          data: attribute
+        })
       });
       if (response.status === 409) {
-        logInfo(`Attribute already exists: ${attribute.slug}`);
+        console.log(`\u2713 Attribute already exists: ${attribute.api_slug}`);
+        const checkResponse = await fetch(
+          `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
+          {
+            headers: {
+              Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+              "Content-Type": "application/json"
+            }
+          }
+        );
+        if (checkResponse.ok) {
+          const attrData = await checkResponse.json();
+          if (attrData.data?.is_archived) {
+            console.log(`\u26A0\uFE0F  Attribute ${attribute.api_slug} is archived, unarchiving...`);
+            const unarchiveResponse = await fetch(
+              `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
+              {
+                method: "PATCH",
+                headers: {
+                  Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                  data: {
+                    is_archived: false
+                  }
+                })
+              }
+            );
+            if (unarchiveResponse.ok) {
+              console.log(`\u2713 Unarchived attribute: ${attribute.api_slug}`);
+            } else {
+              console.error(`Failed to unarchive ${attribute.api_slug}`);
+            }
+          }
+        }
+        if (attribute.type === "select" && attribute.config?.options) {
+          await ensureSelectOptions(attribute.api_slug, attribute.config.options);
+        }
         continue;
       }
       if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        console.error(`Failed to create attribute ${attribute.api_slug}:`, {
+          status: response.status,
+          errorBody
+        });
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      logInfo(`Created attribute: ${attribute.slug}`);
+      console.log(`\u2713 Created attribute: ${attribute.api_slug}`);
+      if (attribute.type === "select" && attribute.config?.options) {
+        await ensureSelectOptions(attribute.api_slug, attribute.config.options);
+      }
     } catch (error) {
-      logError(`Failed to create attribute: ${attribute.slug}`, {
-        error_msg: error instanceof Error ? error.message : String(error)
+      console.error(`Failed to create attribute: ${attribute.api_slug}`, {
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+}
+async function ensureSelectOptions(attributeSlug, options) {
+  console.log(`Creating select options for ${attributeSlug}...`);
+  for (const option of options) {
+    try {
+      const response = await fetch(
+        `https://api.attio.com/v2/objects/companies/attributes/${attributeSlug}/options`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            data: {
+              title: option.title
+            }
+          })
+        }
+      );
+      if (response.status === 409) {
+        console.log(`  \u2713 Option already exists: ${option.title}`);
+        continue;
+      }
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        console.error(`  Failed to create option ${option.title}:`, {
+          status: response.status,
+          errorBody
+        });
+        continue;
+      }
+      console.log(`  \u2713 Created option: ${option.title}`);
+    } catch (error) {
+      console.error(`  Failed to create option: ${option.title}`, {
+        error: error instanceof Error ? error.message : String(error)
       });
     }
   }
@@ -4611,7 +4740,6 @@ var init_ensure_company_attributes_server = __esm({
   "src/attio/ensure-company-attributes.server.ts"() {
     "use strict";
     import_server7 = __toESM(require_server());
-    init_logger();
   }
 });
 
@@ -4751,15 +4879,32 @@ __export(create_monitor_server_exports, {
   default: () => createMonitor
 });
 async function createMonitor(request, apiKey) {
-  const response = await parallelFetch(
-    "/v1alpha/monitors",
-    {
-      method: "POST",
-      body: request
-    },
-    apiKey
-  );
-  return createMonitorResponseSchema.parse(response);
+  console.log("Calling Parallel API to create monitor:", {
+    query: request.query,
+    cadence: request.cadence,
+    webhook_url: request.webhook.url,
+    metadata: request.metadata
+  });
+  try {
+    const response = await parallelFetch(
+      "/v1alpha/monitors",
+      {
+        method: "POST",
+        body: request
+      },
+      apiKey
+    );
+    console.log("Raw response from Parallel API:", response);
+    const validated = createMonitorResponseSchema.parse(response);
+    console.log("\u2713 Response validated successfully");
+    return validated;
+  } catch (error) {
+    console.error("Failed to create monitor in Parallel:", {
+      error: error instanceof Error ? error.message : String(error),
+      request
+    });
+    throw error;
+  }
 }
 var init_create_monitor_server = __esm({
   "src/parallel/monitors/create-monitor.server.ts"() {
@@ -4775,30 +4920,46 @@ __export(create_monitor_and_update_company_server_exports, {
   default: () => createMonitorAndUpdateCompany
 });
 async function createMonitorAndUpdateCompany(request, companyRecordId) {
-  await ensureCompanyAttributes();
-  const apiKey = await ensureParallelConnection();
-  logInfo("Creating monitor", {
-    company_record_id: companyRecordId,
-    action: "create_monitor"
+  console.log("=== Starting Monitor Creation Flow ===", {
+    companyRecordId,
+    query: request.query,
+    cadence: request.cadence
   });
-  const response = await createMonitor(request, apiKey);
-  logInfo("Monitor created successfully", {
-    monitor_id: response.monitor_id,
-    company_record_id: companyRecordId
-  });
-  await updateCompany({
-    recordId: companyRecordId,
-    parallelMonitorId: response.monitor_id,
-    monitorStatus: "active"
-  });
-  logInfo("Company record updated with monitor info", {
-    monitor_id: response.monitor_id,
-    company_record_id: companyRecordId
-  });
-  return {
-    monitorId: response.monitor_id,
-    status: response.status
-  };
+  try {
+    console.log("Step 1: Ensuring company attributes exist...");
+    await ensureCompanyAttributes();
+    console.log("\u2713 Company attributes ready");
+    console.log("Step 2: Getting Parallel API key from connection...");
+    const apiKey = await ensureParallelConnection();
+    console.log("\u2713 API key retrieved");
+    console.log("Step 3: Creating monitor in Parallel API...");
+    const response = await createMonitor(request, apiKey);
+    console.log("\u2713 Monitor created successfully:", {
+      monitor_id: response.monitor_id,
+      status: response.status
+    });
+    console.log("Step 4: Updating company record in Attio...");
+    await updateCompany({
+      recordId: companyRecordId,
+      parallelMonitorId: response.monitor_id,
+      monitorStatus: "active"
+    });
+    console.log("\u2713 Company record updated with monitor info");
+    console.log("=== Monitor Creation Flow Complete ===", {
+      monitorId: response.monitor_id,
+      status: response.status
+    });
+    return {
+      monitorId: response.monitor_id,
+      status: response.status
+    };
+  } catch (error) {
+    console.error("\u274C Monitor creation flow failed:", {
+      error: error instanceof Error ? error.message : String(error),
+      companyRecordId
+    });
+    throw error;
+  }
 }
 var init_create_monitor_and_update_company_server = __esm({
   "src/parallel/monitors/create-monitor-and-update-company.server.ts"() {
@@ -4806,7 +4967,6 @@ var init_create_monitor_and_update_company_server = __esm({
     init_ensure_company_attributes_server();
     init_update_company_server();
     init_ensure_parallel_connection_server();
-    init_logger();
     init_create_monitor_server();
   }
 });
@@ -4977,7 +5137,7 @@ async function handleEventDetected(payload) {
       });
       return;
     }
-    const currentNews = getTextValue(company.values.news_updates);
+    const currentNews = getTextValue(company.values.pws_news_updates);
     for (const event of eventGroup.events) {
       if (dedupeExists(currentNews, event.event_group_id)) {
         logInfo("Event already processed (dedupe)", {
@@ -5085,7 +5245,7 @@ var settingsSchema = {
 };
 var app_settings_default = settingsSchema;
 
-// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-39213-W6MuK8kGHOxG-.js
+// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-89473-GLrt9qIrPdWZ-.js
 registerSettingsSchema(app_settings_default);
 var modules = /* @__PURE__ */ new Map();
 var webhookModules = /* @__PURE__ */ new Map();

@@ -16,7 +16,7 @@ export default async function findCompanyByMonitor(
         body: JSON.stringify({
             filters: [
                 {
-                    attribute: "parallel_monitor_id",
+                    attribute: "pws_monitor_id",
                     equals: monitorId,
                 },
             ],
