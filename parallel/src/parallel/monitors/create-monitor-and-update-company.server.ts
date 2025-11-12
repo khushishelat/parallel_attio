@@ -37,14 +37,14 @@ export default async function createMonitorAndUpdateCompany(
             status: response.status,
         })
 
-            // Update company record in Attio
-            console.log("Step 4: Updating company record in Attio...")
-            await updateCompany({
-                recordId: companyRecordId,
-                parallelMonitorId: response.monitor_id,
-                monitorStatus: "active",
-            })
-            console.log("✓ Company record updated with monitor info")
+        // Update company record in Attio
+        console.log("Step 4: Updating company record in Attio...")
+        await updateCompany({
+            recordId: companyRecordId,
+            parallelMonitorId: response.monitor_id,
+            monitorStatus: "active",
+        })
+        console.log("✓ Company record updated with monitor info")
 
         console.log("=== Monitor Creation Flow Complete ===", {
             monitorId: response.monitor_id,

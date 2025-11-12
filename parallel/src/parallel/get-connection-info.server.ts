@@ -73,4 +73,3 @@ export default async function getConnectionInfo(): Promise<ConnectionInfo> {
         testResult,
     }
 }
-

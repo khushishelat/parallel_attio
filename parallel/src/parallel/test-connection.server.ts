@@ -36,7 +36,8 @@ export default async function testConnection(): Promise<ConnectionTestResult> {
         logError("No workspace or user connection configured")
         return {
             success: false,
-            message: "No connection configured. Please add a workspace or user connection in Attio app settings.",
+            message:
+                "No connection configured. Please add a workspace or user connection in Attio app settings.",
             hasConnection: false,
             apiKeyPresent: false,
         }
@@ -123,4 +124,3 @@ export default async function testConnection(): Promise<ConnectionTestResult> {
         }
     }
 }
-

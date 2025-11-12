@@ -72,7 +72,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
 
             if (response.status === 409) {
                 console.log(`✓ Attribute already exists: ${attribute.api_slug}`)
-                
+
                 // Check if the attribute is archived
                 const checkResponse = await fetch(
                     `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
@@ -83,12 +83,14 @@ export default async function ensureCompanyAttributes(): Promise<void> {
                         },
                     }
                 )
-                
+
                 if (checkResponse.ok) {
                     const attrData = await checkResponse.json()
                     if (attrData.data?.is_archived) {
-                        console.log(`⚠️  Attribute ${attribute.api_slug} is archived, unarchiving...`)
-                        
+                        console.log(
+                            `⚠️  Attribute ${attribute.api_slug} is archived, unarchiving...`
+                        )
+
                         // Unarchive the attribute
                         const unarchiveResponse = await fetch(
                             `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
@@ -105,7 +107,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
                                 }),
                             }
                         )
-                        
+
                         if (unarchiveResponse.ok) {
                             console.log(`✓ Unarchived attribute: ${attribute.api_slug}`)
                         } else {
@@ -113,7 +115,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
                         }
                     }
                 }
-                
+
                 // If it's a select attribute, ensure options exist
                 if (attribute.type === "select" && attribute.config?.options) {
                     await ensureSelectOptions(attribute.api_slug, attribute.config.options)
@@ -131,7 +133,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
             }
 
             console.log(`✓ Created attribute: ${attribute.api_slug}`)
-            
+
             // If it's a select attribute, create the options
             if (attribute.type === "select" && attribute.config?.options) {
                 await ensureSelectOptions(attribute.api_slug, attribute.config.options)
@@ -152,7 +154,7 @@ async function ensureSelectOptions(
     options: Array<{title: string; color: string}>
 ): Promise<void> {
     console.log(`Creating select options for ${attributeSlug}...`)
-    
+
     for (const option of options) {
         try {
             const response = await fetch(

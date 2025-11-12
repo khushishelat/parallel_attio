@@ -3,6 +3,7 @@ import {showDialog, showToast} from "attio/client"
 import getCompany from "../../attio/get-company.server"
 import {getTextValue} from "../../attio/schemas"
 import testConnection from "../../parallel/test-connection.server"
+import getWebhookUrl from "../../utils/get-webhook-url.server"
 import {CreateMonitorDialog} from "../../components/create-monitor-dialog"
 
 export const companyCreateMonitorAction: App.Record.Action = {
@@ -40,9 +41,22 @@ export const companyCreateMonitorAction: App.Record.Action = {
                 return
             }
 
-            // Use a placeholder webhook URL for now
-            // This would need to be configured in production
-            const webhookUrl = "https://api.attio.com/webhooks/parallel-monitor-events"
+            // Get webhook URL from workspace settings
+            // This URL is registered during connection.added event
+            let webhookUrl: string
+            try {
+                webhookUrl = await getWebhookUrl()
+            } catch (error) {
+                await showToast({
+                    variant: "error",
+                    title: "Webhook Not Configured",
+                    text:
+                        error instanceof Error
+                            ? error.message
+                            : "Please remove and re-add your Parallel connection.",
+                })
+                return
+            }
 
             // Show dialog
             await showDialog({

@@ -47,4 +47,3 @@ export const testParallelConnectionAction: App.Record.Action = {
         }
     },
 }
-

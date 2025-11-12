@@ -31,10 +31,65 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// global-externals:attio
+var require_attio = __commonJS({
+  "global-externals:attio"(exports, module) {
+    module.exports = ATTIO_ROOT_SDK;
+  }
+});
+
 // global-externals:attio/server
 var require_server = __commonJS({
   "global-externals:attio/server"(exports, module) {
     module.exports = ATTIO_SERVER_APP_SDK;
+  }
+});
+
+// src/utils/settings-helpers.ts
+async function getWebhookHandlerId() {
+  return await (0, import_server.experimental_getWorkspaceSetting)("parallel_webhook_handler_id");
+}
+async function setWebhookHandlerId(id) {
+  await (0, import_server.experimental_setWorkspaceSetting)("parallel_webhook_handler_id", id);
+}
+async function clearWebhookHandlerId() {
+  await (0, import_server.experimental_setWorkspaceSetting)("parallel_webhook_handler_id", null);
+}
+async function getWebhookUrl() {
+  return await (0, import_server.experimental_getWorkspaceSetting)("parallel_webhook_url");
+}
+async function setWebhookUrl(url) {
+  await (0, import_server.experimental_setWorkspaceSetting)("parallel_webhook_url", url);
+}
+async function clearWebhookUrl() {
+  await (0, import_server.experimental_setWorkspaceSetting)("parallel_webhook_url", null);
+}
+var import_server;
+var init_settings_helpers = __esm({
+  "src/utils/settings-helpers.ts"() {
+    "use strict";
+    import_server = __toESM(require_server());
+  }
+});
+
+// src/utils/get-webhook-url.server.ts
+var get_webhook_url_server_exports = {};
+__export(get_webhook_url_server_exports, {
+  default: () => getWebhookUrl2
+});
+async function getWebhookUrl2() {
+  const webhookUrl = await getWebhookUrl();
+  if (!webhookUrl) {
+    throw new Error(
+      "Parallel webhook is not configured. Please remove and re-add your Parallel connection to register the webhook handler."
+    );
+  }
+  return webhookUrl;
+}
+var init_get_webhook_url_server = __esm({
+  "src/utils/get-webhook-url.server.ts"() {
+    "use strict";
+    init_settings_helpers();
   }
 });
 
@@ -45,14 +100,14 @@ __export(ensure_parallel_connection_server_exports, {
 });
 async function ensureParallelConnection() {
   try {
-    const workspaceConnection = (0, import_server.getWorkspaceConnection)();
+    const workspaceConnection = (0, import_server2.getWorkspaceConnection)();
     if (workspaceConnection?.value) {
       return workspaceConnection.value;
     }
   } catch (_error) {
   }
   try {
-    const userConnection = (0, import_server.getUserConnection)();
+    const userConnection = (0, import_server2.getUserConnection)();
     if (userConnection?.value) {
       return userConnection.value;
     }
@@ -62,11 +117,11 @@ async function ensureParallelConnection() {
     "Parallel API key not configured. Please add a workspace or user connection in Attio app settings."
   );
 }
-var import_server;
+var import_server2;
 var init_ensure_parallel_connection_server = __esm({
   "src/utils/ensure-parallel-connection.server.ts"() {
     "use strict";
-    import_server = __toESM(require_server());
+    import_server2 = __toESM(require_server());
   }
 });
 
@@ -115,12 +170,12 @@ __export(test_connection_server_exports, {
 async function testConnection() {
   let workspaceConnection;
   try {
-    workspaceConnection = (0, import_server2.getWorkspaceConnection)();
+    workspaceConnection = (0, import_server3.getWorkspaceConnection)();
   } catch (_error) {
   }
   let userConnection;
   try {
-    userConnection = (0, import_server2.getUserConnection)();
+    userConnection = (0, import_server3.getUserConnection)();
   } catch (_error) {
   }
   const connection = workspaceConnection?.value ? workspaceConnection : userConnection;
@@ -201,11 +256,11 @@ async function testConnection() {
     };
   }
 }
-var import_server2;
+var import_server3;
 var init_test_connection_server = __esm({
   "src/parallel/test-connection.server.ts"() {
     "use strict";
-    import_server2 = __toESM(require_server());
+    import_server3 = __toESM(require_server());
     init_logger();
   }
 });
@@ -218,12 +273,12 @@ __export(get_connection_info_server_exports, {
 async function getConnectionInfo() {
   let workspaceConnection;
   try {
-    workspaceConnection = (0, import_server3.getWorkspaceConnection)();
+    workspaceConnection = (0, import_server4.getWorkspaceConnection)();
   } catch (_error) {
   }
   let userConnection;
   try {
-    userConnection = (0, import_server3.getUserConnection)();
+    userConnection = (0, import_server4.getUserConnection)();
   } catch (_error) {
   }
   const connection = workspaceConnection?.value ? workspaceConnection : userConnection;
@@ -250,11 +305,11 @@ async function getConnectionInfo() {
     testResult
   };
 }
-var import_server3;
+var import_server4;
 var init_get_connection_info_server = __esm({
   "src/parallel/get-connection-info.server.ts"() {
     "use strict";
-    import_server3 = __toESM(require_server());
+    import_server4 = __toESM(require_server());
     init_test_connection_server();
   }
 });
@@ -293,7 +348,7 @@ async function updateCompany(params) {
       {
         method: "PATCH",
         headers: {
-          Authorization: `Bearer ${import_server4.ATTIO_API_TOKEN}`,
+          Authorization: `Bearer ${import_server5.ATTIO_API_TOKEN}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify(requestBody)
@@ -322,11 +377,11 @@ async function updateCompany(params) {
     throw error;
   }
 }
-var import_server4;
+var import_server5;
 var init_update_company_server = __esm({
   "src/attio/update-company.server.ts"() {
     "use strict";
-    import_server4 = __toESM(require_server());
+    import_server5 = __toESM(require_server());
   }
 });
 
@@ -4508,7 +4563,7 @@ async function getCompany(recordId) {
   const response = await fetch(`https://api.attio.com/v2/objects/companies/records/${recordId}`, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${import_server5.ATTIO_API_TOKEN}`,
+      Authorization: `Bearer ${import_server6.ATTIO_API_TOKEN}`,
       "Content-Type": "application/json"
     }
   });
@@ -4518,11 +4573,11 @@ async function getCompany(recordId) {
   const json = await response.json();
   return attioCompanySchema.parse(json.data);
 }
-var import_server5;
+var import_server6;
 var init_get_company_server = __esm({
   "src/attio/get-company.server.ts"() {
     "use strict";
-    import_server5 = __toESM(require_server());
+    import_server6 = __toESM(require_server());
     init_schemas();
   }
 });
@@ -4536,7 +4591,7 @@ async function findCompanyByMonitor(monitorId) {
   const response = await fetch("https://api.attio.com/v2/objects/companies/records/query", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${import_server6.ATTIO_API_TOKEN}`,
+      Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -4558,11 +4613,11 @@ async function findCompanyByMonitor(monitorId) {
   }
   return attioCompanySchema.parse(json.data[0]);
 }
-var import_server6;
+var import_server7;
 var init_find_company_by_monitor_server = __esm({
   "src/attio/find-company-by-monitor.server.ts"() {
     "use strict";
-    import_server6 = __toESM(require_server());
+    import_server7 = __toESM(require_server());
     init_schemas();
   }
 });
@@ -4628,7 +4683,7 @@ async function ensureCompanyAttributes() {
       const response = await fetch("https://api.attio.com/v2/objects/companies/attributes", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+          Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -4641,7 +4696,7 @@ async function ensureCompanyAttributes() {
           `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
           {
             headers: {
-              Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+              Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
               "Content-Type": "application/json"
             }
           }
@@ -4649,13 +4704,15 @@ async function ensureCompanyAttributes() {
         if (checkResponse.ok) {
           const attrData = await checkResponse.json();
           if (attrData.data?.is_archived) {
-            console.log(`\u26A0\uFE0F  Attribute ${attribute.api_slug} is archived, unarchiving...`);
+            console.log(
+              `\u26A0\uFE0F  Attribute ${attribute.api_slug} is archived, unarchiving...`
+            );
             const unarchiveResponse = await fetch(
               `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
               {
                 method: "PATCH",
                 headers: {
-                  Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+                  Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
                   "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
@@ -4705,7 +4762,7 @@ async function ensureSelectOptions(attributeSlug, options) {
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+            Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
@@ -4735,11 +4792,11 @@ async function ensureSelectOptions(attributeSlug, options) {
     }
   }
 }
-var import_server7;
+var import_server8;
 var init_ensure_company_attributes_server = __esm({
   "src/attio/ensure-company-attributes.server.ts"() {
     "use strict";
-    import_server7 = __toESM(require_server());
+    import_server8 = __toESM(require_server());
   }
 });
 
@@ -5013,9 +5070,9 @@ var init_format_monitor_event = __esm({
 // src/webhooks/parallel-monitor-events.webhook.ts
 var parallel_monitor_events_webhook_exports = {};
 __export(parallel_monitor_events_webhook_exports, {
-  handleWebhook: () => handleWebhook
+  default: () => parallel_monitor_events_webhook_default
 });
-async function handleWebhook(request) {
+async function parallel_monitor_events_webhook_default(request) {
   const receivedAt = (/* @__PURE__ */ new Date()).toISOString();
   try {
     const rawBody = await request.text();
@@ -5096,12 +5153,12 @@ async function handleEventDetected(payload) {
   try {
     let workspaceConnection;
     try {
-      workspaceConnection = (0, import_server8.getWorkspaceConnection)();
+      workspaceConnection = (0, import_server9.getWorkspaceConnection)();
     } catch {
     }
     let userConnection;
     try {
-      userConnection = (0, import_server8.getUserConnection)();
+      userConnection = (0, import_server9.getUserConnection)();
     } catch {
     }
     const apiKey = workspaceConnection?.value || userConnection?.value || "";
@@ -5197,11 +5254,11 @@ async function handleExecutionFailed(payload) {
     });
   }
 }
-var import_server8, webhookEventSchema, webhookMetadataSchema, webhookErrorSchema, webhookDataSchema, webhookPayloadSchema;
+var import_server9, webhookEventSchema, webhookMetadataSchema, webhookErrorSchema, webhookDataSchema, webhookPayloadSchema;
 var init_parallel_monitor_events_webhook = __esm({
   "src/webhooks/parallel-monitor-events.webhook.ts"() {
     "use strict";
-    import_server8 = __toESM(require_server());
+    import_server9 = __toESM(require_server());
     init_esm();
     init_find_company_by_monitor_server();
     init_schemas();
@@ -5239,18 +5296,136 @@ var init_parallel_monitor_events_webhook = __esm({
   }
 });
 
+// src/events/connection-removed.event.ts
+var connection_removed_event_exports = {};
+__export(connection_removed_event_exports, {
+  default: () => connectionRemoved
+});
+async function connectionRemoved({
+  connection: _connection
+}) {
+  try {
+    logInfo("Connection removed event triggered", {
+      action: "cleanup_webhook"
+    });
+    const webhookId = await getWebhookHandlerId();
+    if (webhookId) {
+      try {
+        await (0, import_server10.deleteWebhookHandler)(webhookId);
+        logInfo("Webhook handler deleted successfully", {
+          webhook_id: webhookId,
+          action: "webhook_deleted"
+        });
+        console.log(`\u2713 Webhook handler deleted: ${webhookId}`);
+      } catch (error) {
+        logWarn("Failed to delete webhook handler (may already be deleted)", {
+          webhook_id: webhookId,
+          error_msg: error instanceof Error ? error.message : String(error),
+          action: "webhook_deletion_failed"
+        });
+        console.warn(`\u26A0\uFE0F  Could not delete webhook handler ${webhookId}:`, error);
+      }
+    } else {
+      logInfo("No webhook handler ID found in settings", {
+        action: "cleanup_skipped"
+      });
+    }
+    await clearWebhookHandlerId();
+    await clearWebhookUrl();
+    logInfo("Workspace settings cleared", {
+      action: "settings_cleared"
+    });
+    console.log("\u2713 Parallel webhook configuration cleared");
+  } catch (error) {
+    logError("Error during connection removal cleanup", {
+      error_msg: error instanceof Error ? error.message : String(error),
+      action: "cleanup_error"
+    });
+    console.error("\u274C Cleanup error (non-fatal):", error);
+  }
+}
+var import_server10;
+var init_connection_removed_event = __esm({
+  "src/events/connection-removed.event.ts"() {
+    "use strict";
+    import_server10 = __toESM(require_server());
+    init_logger();
+    init_settings_helpers();
+  }
+});
+
+// src/events/connection-added.event.ts
+var connection_added_event_exports = {};
+__export(connection_added_event_exports, {
+  default: () => connectionAdded
+});
+async function connectionAdded({
+  connection: _connection
+}) {
+  try {
+    logInfo("Connection added event triggered", {
+      action: "register_webhook"
+    });
+    const webhook = await (0, import_server11.createWebhookHandler)({
+      fileName: "parallel-monitor-events"
+      // WITHOUT .webhook.ts suffix
+    });
+    logInfo("Webhook handler created successfully", {
+      webhook_id: webhook.id,
+      webhook_url: webhook.url,
+      action: "webhook_created"
+    });
+    await setWebhookHandlerId(webhook.id);
+    await setWebhookUrl(webhook.url);
+    logInfo("Webhook configuration stored in workspace settings", {
+      webhook_id: webhook.id,
+      action: "settings_updated"
+    });
+    console.log(`\u2713 Parallel webhook registered successfully: ${webhook.url}`);
+  } catch (error) {
+    logError("Failed to register webhook handler during connection setup", {
+      error_msg: error instanceof Error ? error.message : String(error),
+      action: "webhook_registration_failed"
+    });
+    console.error("\u274C Webhook registration failed:", error);
+    throw new Error("Failed to register webhook handler. Please contact support or try again.");
+  }
+}
+var import_server11;
+var init_connection_added_event = __esm({
+  "src/events/connection-added.event.ts"() {
+    "use strict";
+    import_server11 = __toESM(require_server());
+    init_logger();
+    init_settings_helpers();
+  }
+});
+
 // src/app.settings.ts
+var import_attio = __toESM(require_attio());
 var settingsSchema = {
-  workspace: {}
+  workspace: {
+    /**
+     * The ID of the registered webhook handler
+     * Set during connection.added event, used during connection.removed
+     */
+    parallel_webhook_handler_id: import_attio.Settings.string(),
+    /**
+     * The webhook URL returned by createWebhookHandler()
+     * This URL is sent to Parallel API when creating monitors
+     */
+    parallel_webhook_url: import_attio.Settings.string()
+  }
 };
 var app_settings_default = settingsSchema;
 
-// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-89473-GLrt9qIrPdWZ-.js
+// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-30984-oWDQdjw3P3yE-.js
 registerSettingsSchema(app_settings_default);
 var modules = /* @__PURE__ */ new Map();
 var webhookModules = /* @__PURE__ */ new Map();
 var eventModules = /* @__PURE__ */ new Map();
 var workflowModules = /* @__PURE__ */ new Map();
+modules.set("utils/get-webhook-url.server", () => Promise.resolve().then(() => (init_get_webhook_url_server(), get_webhook_url_server_exports)));
 modules.set("utils/ensure-parallel-connection.server", () => Promise.resolve().then(() => (init_ensure_parallel_connection_server(), ensure_parallel_connection_server_exports)));
 modules.set("parallel/test-connection.server", () => Promise.resolve().then(() => (init_test_connection_server(), test_connection_server_exports)));
 modules.set("parallel/get-connection-info.server", () => Promise.resolve().then(() => (init_get_connection_info_server(), get_connection_info_server_exports)));
@@ -5262,6 +5437,8 @@ modules.set("parallel/monitors/get-event-group.server", () => Promise.resolve().
 modules.set("parallel/monitors/create-monitor.server", () => Promise.resolve().then(() => (init_create_monitor_server(), create_monitor_server_exports)));
 modules.set("parallel/monitors/create-monitor-and-update-company.server", () => Promise.resolve().then(() => (init_create_monitor_and_update_company_server(), create_monitor_and_update_company_server_exports)));
 webhookModules.set("parallel-monitor-events", () => Promise.resolve().then(() => (init_parallel_monitor_events_webhook(), parallel_monitor_events_webhook_exports)));
+eventModules.set("connection-removed", () => Promise.resolve().then(() => (init_connection_removed_event(), connection_removed_event_exports)));
+eventModules.set("connection-added", () => Promise.resolve().then(() => (init_connection_added_event(), connection_added_event_exports)));
 var stdin_default;
 var stdin_webhooks_default;
 var stdin_events_default;

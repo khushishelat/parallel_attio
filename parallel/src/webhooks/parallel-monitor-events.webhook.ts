@@ -46,8 +46,9 @@ type WebhookPayload = z.infer<typeof webhookPayloadSchema>
 
 /**
  * Handles incoming webhooks from Parallel monitoring service
+ * Required: Must be exported as default function for Attio webhook handlers
  */
-export async function handleWebhook(request: Request): Promise<Response> {
+export default async function (request: Request): Promise<Response> {
     const receivedAt = new Date().toISOString()
 
     try {
@@ -146,28 +147,28 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
     const {event_group_id} = payload.data.event
     const {company_record_id} = payload.data.metadata
 
+    try {
+        // Get API key from workspace or user connection
+        let workspaceConnection: {value?: string} | undefined
         try {
-            // Get API key from workspace or user connection
-            let workspaceConnection: {value?: string} | undefined
-            try {
-                workspaceConnection = getWorkspaceConnection()
-            } catch {
-                // No workspace connection
-            }
+            workspaceConnection = getWorkspaceConnection()
+        } catch {
+            // No workspace connection
+        }
 
-            let userConnection: {value?: string} | undefined
-            try {
-                userConnection = getUserConnection()
-            } catch {
-                // No user connection
-            }
+        let userConnection: {value?: string} | undefined
+        try {
+            userConnection = getUserConnection()
+        } catch {
+            // No user connection
+        }
 
-            const apiKey = workspaceConnection?.value || userConnection?.value || ""
+        const apiKey = workspaceConnection?.value || userConnection?.value || ""
 
-            if (!apiKey) {
-                logError("Parallel API key not configured")
-                return
-            }
+        if (!apiKey) {
+            logError("Parallel API key not configured")
+            return
+        }
 
         // Fetch event group
         let eventGroup: EventGroupResponse
