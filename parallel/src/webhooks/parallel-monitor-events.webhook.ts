@@ -12,7 +12,7 @@ import {logError, logInfo, logWarn} from "../utils/logger"
  * Webhook payload schemas
  */
 const webhookEventSchema = z.object({
-    event_group_id: z.string(),
+    event_group_id: z.string().optional(),
 })
 
 const webhookMetadataSchema = z.object({
@@ -141,6 +141,13 @@ export default async function (request: Request): Promise<Response> {
 async function handleEventDetected(payload: WebhookPayload): Promise<void> {
     if (!payload.data.event) {
         logWarn("No event data in monitor.event.detected webhook")
+        return
+    }
+
+    if (!payload.data.event.event_group_id) {
+        logWarn("No event_group_id in monitor.event.detected webhook", {
+            monitor_id: payload.data.monitor_id,
+        })
         return
     }
 

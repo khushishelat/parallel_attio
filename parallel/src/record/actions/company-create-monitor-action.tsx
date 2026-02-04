@@ -29,6 +29,14 @@ export const companyCreateMonitorAction: App.Record.Action = {
             const companyName = getTextValue(company.values.name) || "this company"
             const existingMonitorId = getTextValue(company.values.pws_monitor_id)
 
+            // Extract primary domain
+            const domains =
+                company.values.domains
+                    ?.filter((d) => d.active_until === null)
+                    .map((d) => d.domain)
+                    .filter(Boolean) || []
+            const primaryDomain = domains[0] || ""
+
             // Check if monitor already exists
             if (existingMonitorId) {
                 const monitorStatus = company.values.pws_monitor_status?.[0]?.option?.title
@@ -65,6 +73,7 @@ export const companyCreateMonitorAction: App.Record.Action = {
                     <CreateMonitorDialog
                         companyRecordId={recordId}
                         companyName={companyName}
+                        companyDomain={primaryDomain}
                         webhookUrl={webhookUrl}
                         onDone={hideDialog}
                     />

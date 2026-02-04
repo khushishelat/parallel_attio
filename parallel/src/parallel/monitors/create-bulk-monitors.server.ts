@@ -8,6 +8,17 @@ import createMonitor from "./create-monitor.server"
 /**
  * Monitor template definitions
  */
+/**
+ * Builds company context string for Parallel monitors
+ * Includes company name and domain to help Parallel identify the right company
+ */
+function buildCompanyContext(companyName: string, domain: string): string {
+    if (domain) {
+        return `Company: ${companyName} (${domain})\n\n`
+    }
+    return `Company: ${companyName}\n\n`
+}
+
 const MONITOR_TEMPLATES: Record<string, (companyName: string) => string> = {
     executive_leadership: (companyName: string) =>
         `Monitor for executive leadership changes at ${companyName}. Track appointments, departures, and role changes of C-suite executives and board members.`,
@@ -90,9 +101,21 @@ export default async function createBulkMonitors(
             const companyName = getTextValue(company.values.name) || "Unknown Company"
             companyResult.companyName = companyName
 
+            // Extract company domains
+            const domains =
+                company.values.domains
+                    ?.filter((d) => d.active_until === null)
+                    .map((d) => d.domain)
+                    .filter(Boolean) || []
+            const primaryDomain = domains[0] || ""
+
+            // Build company context for Parallel
+            const companyContext = buildCompanyContext(companyName, primaryDomain)
+
             logInfo("Creating monitors for company", {
                 companyRecordId,
                 companyName,
+                domain: primaryDomain,
                 templateCount: selectedTemplates.length,
                 hasCustomQuery: !!customQuery,
             })
@@ -106,7 +129,8 @@ export default async function createBulkMonitors(
                 }
 
                 try {
-                    const query = templateFunc(companyName)
+                    const templateQuery = templateFunc(companyName)
+                    const query = companyContext + templateQuery
                     const response = await createMonitor(
                         {
                             query,
@@ -150,9 +174,10 @@ export default async function createBulkMonitors(
             // Create custom query monitor if provided
             if (customQuery && customQuery.trim().length > 0) {
                 try {
+                    const query = companyContext + customQuery
                     const response = await createMonitor(
                         {
-                            query: customQuery,
+                            query,
                             cadence,
                             webhook: {
                                 url: webhookUrl,

@@ -4446,20 +4446,28 @@
     cadence: import_client.Forms.string(),
     companyRecordId: import_client.Forms.string(),
     companyName: import_client.Forms.string(),
+    companyDomain: import_client.Forms.string().optional(),
     webhookUrl: import_client.Forms.string(),
     createdBy: import_client.Forms.string().optional()
   };
   function CreateMonitorDialog({
     companyRecordId,
     companyName,
+    companyDomain = "",
     webhookUrl,
     createdBy = "attio-user",
     onDone
   }) {
-    const defaultQuery = `Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`;
+    const companyContext = companyDomain ? `Company: ${companyName} (${companyDomain})
+
+` : `Company: ${companyName}
+
+`;
+    const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`;
     const { Form, TextInput, SubmitButton } = (0, import_client.useForm)(formSchema, {
       companyRecordId,
       companyName,
+      companyDomain,
       webhookUrl,
       query: defaultQuery,
       cadence: "daily",
@@ -4547,6 +4555,8 @@
         const company = await get_company_default(recordId);
         const companyName = getTextValue(company.values.name) || "this company";
         const existingMonitorId = getTextValue(company.values.pws_monitor_id);
+        const domains = company.values.domains?.filter((d) => d.active_until === null).map((d) => d.domain).filter(Boolean) || [];
+        const primaryDomain = domains[0] || "";
         if (existingMonitorId) {
           const monitorStatus = company.values.pws_monitor_status?.[0]?.option?.title;
           await (0, import_client2.showToast)({
@@ -4574,6 +4584,7 @@
             {
               companyRecordId: recordId,
               companyName,
+              companyDomain: primaryDomain,
               webhookUrl,
               onDone: hideDialog
             }
@@ -4818,7 +4829,7 @@ Key length: ${info.keyLength}`
         let webhookUrl;
         try {
           webhookUrl = await get_webhook_url_default();
-        } catch (error) {
+        } catch (_error) {
           await (0, import_client5.showToast)({
             variant: "error",
             title: "Webhook Not Configured",
@@ -4847,11 +4858,70 @@ Key length: ${info.keyLength}`
     }
   };
 
+  // src/record/actions/cleanup-all-monitors-action.tsx
+  var import_client6 = __toESM(require_client());
+
+  // proxy-server-modules-plugin:../../parallel/monitors/cancel-all-monitors.server
+  async function cancel_all_monitors_default(...args) {
+    return runServerFunction("parallel/monitors/cancel-all-monitors.server", args);
+  }
+
+  // src/record/actions/cleanup-all-monitors-action.tsx
+  var cleanupAllMonitorsAction = {
+    id: "cleanup-all-monitors",
+    label: "\u{1F9F9} Cleanup All Monitors",
+    objects: ["companies"],
+    onTrigger: async ({ recordId: _recordId }) => {
+      const { hideToast: hideProgressToast } = await (0, import_client6.showToast)({
+        title: "Cancelling monitors...",
+        text: "This may take a minute. Finding all monitors to cancel...",
+        variant: "neutral",
+        dismissable: false
+      });
+      try {
+        const result = await cancel_all_monitors_default();
+        await hideProgressToast();
+        if (result.totalFailed === 0 && result.totalNotFound === 0) {
+          await (0, import_client6.showToast)({
+            title: "All monitors cancelled",
+            text: `Successfully cancelled ${result.totalCancelled} monitors and cleared all company records.`,
+            variant: "success"
+          });
+        } else if (result.totalCancelled > 0) {
+          await (0, import_client6.showToast)({
+            title: "Monitors partially cancelled",
+            text: `Cancelled: ${result.totalCancelled}, Failed: ${result.totalFailed}, Not Found: ${result.totalNotFound}`,
+            variant: "warning"
+          });
+        } else {
+          await (0, import_client6.showToast)({
+            title: "No monitors cancelled",
+            text: `Not Found: ${result.totalNotFound}, Failed: ${result.totalFailed}. Check logs for details.`,
+            variant: "error"
+          });
+        }
+        console.log("Cleanup results:", result.results);
+      } catch (error) {
+        await hideProgressToast();
+        await (0, import_client6.showToast)({
+          title: "Cleanup failed",
+          text: error instanceof Error ? error.message : "Unknown error occurred",
+          variant: "error"
+        });
+        console.error("Cleanup error:", error);
+      }
+    }
+  };
+
   // src/app.ts
   var app = {
     record: {
       /** @see https://docs.attio.com/sdk/entry-points/record-action  */
-      actions: [companyCreateMonitorAction, testParallelConnectionAction],
+      actions: [
+        companyCreateMonitorAction,
+        testParallelConnectionAction,
+        cleanupAllMonitorsAction
+      ],
       /** @see https://docs.attio.com/sdk/entry-points/bulk-record-action */
       bulkActions: [companyBulkCreateMonitorsAction],
       /** @see https://docs.attio.com/sdk/entry-points/record-widget */
@@ -4894,7 +4964,7 @@ Key length: ${info.keyLength}`
   };
   var app_settings_default = settingsSchema;
 
-  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-23273-wf0gEXyn1u1X-.js
+  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-72968-PzTqKO2tzyOX-.js
   registerSettingsSchema(app_settings_default);
   var recordActions = app?.record?.actions;
   var bulkRecordActions = app?.record?.bulkActions;

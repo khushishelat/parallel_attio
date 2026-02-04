@@ -6,6 +6,7 @@ const formSchema = {
     cadence: Forms.string(),
     companyRecordId: Forms.string(),
     companyName: Forms.string(),
+    companyDomain: Forms.string().optional(),
     webhookUrl: Forms.string(),
     createdBy: Forms.string().optional(),
 }
@@ -13,21 +14,28 @@ const formSchema = {
 export function CreateMonitorDialog({
     companyRecordId,
     companyName,
+    companyDomain = "",
     webhookUrl,
     createdBy = "attio-user",
     onDone,
 }: {
     companyRecordId: string
     companyName: string
+    companyDomain?: string
     webhookUrl: string
     createdBy?: string
     onDone: () => void
 }) {
-    const defaultQuery = `Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`
+    const companyContext = companyDomain
+        ? `Company: ${companyName} (${companyDomain})\n\n`
+        : `Company: ${companyName}\n\n`
+
+    const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`
 
     const {Form, TextInput, SubmitButton} = useForm(formSchema, {
         companyRecordId,
         companyName,
+        companyDomain,
         webhookUrl,
         query: defaultQuery,
         cadence: "daily",
