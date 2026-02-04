@@ -4625,14 +4625,7 @@ async function findCompanyByMonitor(monitorId) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      filters: [
-        {
-          attribute: "pws_monitor_id",
-          contains: monitorId
-        }
-      ],
-      limit: 100
-      // Get more results to filter manually for exact match
+      limit: 500
     })
   });
   if (!response.ok) {
@@ -4642,13 +4635,19 @@ async function findCompanyByMonitor(monitorId) {
   if (!json.data || json.data.length === 0) {
     return null;
   }
-  for (const company of json.data) {
-    const monitorIdsValue = company.values?.pws_monitor_id?.find(
-      (v) => v.active_until === null
-    )?.value || "";
-    const monitorIds = monitorIdsValue.split(",").map((id) => id.trim()).filter(Boolean);
-    if (monitorIds.includes(monitorId)) {
-      return attioCompanySchema.parse(company);
+  for (const companyData of json.data) {
+    try {
+      const company = attioCompanySchema.parse(companyData);
+      const monitorIdsValue = getTextValue(company.values.pws_monitor_id) || "";
+      if (!monitorIdsValue) {
+        continue;
+      }
+      const monitorIds = monitorIdsValue.split(",").map((id) => id.trim()).filter(Boolean);
+      if (monitorIds.includes(monitorId)) {
+        return company;
+      }
+    } catch (error) {
+      continue;
     }
   }
   return null;
@@ -5643,11 +5642,14 @@ async function handleEventDetected(payload) {
       });
       return;
     }
-    const company = await findCompanyByMonitor(monitor_id);
-    if (!company) {
-      logWarn("Company not found for monitor", {
+    let company;
+    try {
+      company = await getCompany(company_record_id);
+    } catch (error) {
+      logError("Failed to fetch company", {
+        company_record_id,
         monitor_id,
-        company_record_id
+        error_msg: error instanceof Error ? error.message : String(error)
       });
       return;
     }
@@ -5717,16 +5719,8 @@ async function handleExecutionFailed(payload) {
   const { company_record_id } = payload.data.metadata;
   const errorMessage = payload.data.error?.message || "Unknown error";
   try {
-    const company = await findCompanyByMonitor(monitor_id);
-    if (!company) {
-      logWarn("Company not found for failed monitor", {
-        monitor_id,
-        company_record_id
-      });
-      return;
-    }
     await updateCompany({
-      recordId: company.id.record_id,
+      recordId: company_record_id,
       monitorStatus: "failed"
     });
     logInfo("Monitor status updated to failed", {
@@ -5749,7 +5743,7 @@ var init_parallel_monitor_events_webhook = __esm({
     import_server12 = __toESM(require_server());
     init_esm();
     init_create_note_server();
-    init_find_company_by_monitor_server();
+    init_get_company_server();
     init_schemas();
     init_update_company_server();
     init_get_event_group_server();
@@ -5910,7 +5904,7 @@ var settingsSchema = {
 };
 var app_settings_default = settingsSchema;
 
-// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-72968-aMIkEPqX3dSe-.js
+// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-50553-QficlzGKZUDh-.js
 registerSettingsSchema(app_settings_default);
 var modules = /* @__PURE__ */ new Map();
 var webhookModules = /* @__PURE__ */ new Map();

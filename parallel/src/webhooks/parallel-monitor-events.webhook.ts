@@ -1,7 +1,7 @@
 import {getWorkspaceConnection, getUserConnection} from "attio/server"
 import {z} from "zod"
 import createNote from "../attio/create-note.server"
-import findCompanyByMonitor from "../attio/find-company-by-monitor.server"
+import getCompany from "../attio/get-company.server"
 import {getTextValue} from "../attio/schemas"
 import updateCompany from "../attio/update-company.server"
 import getEventGroup, {type EventGroupResponse} from "../parallel/monitors/get-event-group.server"
@@ -201,12 +201,15 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             return
         }
 
-        // Find company by monitor ID
-        const company = await findCompanyByMonitor(monitor_id)
-        if (!company) {
-            logWarn("Company not found for monitor", {
-                monitor_id,
+        // Fetch company directly by record ID (from webhook metadata)
+        let company
+        try {
+            company = await getCompany(company_record_id)
+        } catch (error) {
+            logError("Failed to fetch company", {
                 company_record_id,
+                monitor_id,
+                error_msg: error instanceof Error ? error.message : String(error),
             })
             return
         }
@@ -304,19 +307,9 @@ async function handleExecutionFailed(payload: WebhookPayload): Promise<void> {
     const errorMessage = payload.data.error?.message || "Unknown error"
 
     try {
-        // Find company by monitor ID
-        const company = await findCompanyByMonitor(monitor_id)
-        if (!company) {
-            logWarn("Company not found for failed monitor", {
-                monitor_id,
-                company_record_id,
-            })
-            return
-        }
-
-        // Update status to failed
+        // Update status to failed (use company_record_id directly from metadata)
         await updateCompany({
-            recordId: company.id.record_id,
+            recordId: company_record_id,
             monitorStatus: "failed",
         })
 
