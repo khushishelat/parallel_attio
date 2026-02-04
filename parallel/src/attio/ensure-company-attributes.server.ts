@@ -9,8 +9,8 @@ export default async function ensureCompanyAttributes(): Promise<void> {
         {
             api_slug: "pws_monitor_id",
             type: "text",
-            title: "Parallel Monitor ID",
-            description: "The ID of the active Parallel monitor for this company",
+            title: "Parallel Monitor IDs",
+            description: "Comma-separated list of active Parallel monitor IDs for this company",
             is_required: false,
             is_unique: false,
             is_multiselect: false,

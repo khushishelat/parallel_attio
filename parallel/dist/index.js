@@ -4512,8 +4512,15 @@
         },
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextInput, { label: "Query", name: "query", placeholder: "Enter monitoring query..." }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextInput, { label: "Cadence", name: "cadence", placeholder: "daily, weekly, or hourly" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { label: "Cancel", variant: "secondary", onClick: onDone, keyboardHint: "esc" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            TextInput,
+            {
+              label: "Cadence",
+              name: "cadence",
+              placeholder: "hourly, daily, weekly, or every_two_weeks"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmitButton, { label: "Create Monitor" })
         ]
       }
@@ -4639,13 +4646,214 @@ Key length: ${info.keyLength}`
     }
   };
 
+  // src/record/actions/company-bulk-create-monitors-action.tsx
+  var import_client5 = __toESM(require_client());
+
+  // src/components/create-bulk-monitors-dialog.tsx
+  var import_client4 = __toESM(require_client());
+
+  // proxy-server-modules-plugin:../parallel/monitors/create-bulk-monitors.server
+  async function create_bulk_monitors_default(...args) {
+    return runServerFunction("parallel/monitors/create-bulk-monitors.server", args);
+  }
+
+  // src/components/create-bulk-monitors-dialog.tsx
+  var import_jsx_runtime3 = __toESM(require_jsx_runtime());
+  var formSchema2 = {
+    companyRecordIds: import_client4.Forms.string(),
+    webhookUrl: import_client4.Forms.string(),
+    createdBy: import_client4.Forms.string().optional(),
+    executiveLeadership: import_client4.Forms.boolean(),
+    productAnnouncements: import_client4.Forms.boolean(),
+    positiveMentions: import_client4.Forms.boolean(),
+    negativeMentions: import_client4.Forms.boolean(),
+    conferencesEvents: import_client4.Forms.boolean(),
+    officeOpenings: import_client4.Forms.boolean(),
+    customQuery: import_client4.Forms.string().optional(),
+    cadence: import_client4.Forms.string()
+  };
+  function CreateBulkMonitorsDialog({
+    companyRecordIds,
+    webhookUrl,
+    createdBy = "attio-user",
+    onDone
+  }) {
+    const { Form, Checkbox, TextInput, SubmitButton } = (0, import_client4.useForm)(formSchema2, {
+      companyRecordIds: companyRecordIds.join(","),
+      webhookUrl,
+      createdBy,
+      executiveLeadership: false,
+      productAnnouncements: false,
+      positiveMentions: false,
+      negativeMentions: false,
+      conferencesEvents: false,
+      officeOpenings: false,
+      customQuery: "",
+      cadence: "daily"
+    });
+    const totalCompanies = companyRecordIds.length;
+    return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+      Form,
+      {
+        onSubmit: async (values) => {
+          try {
+            const selectedTemplatesList = [];
+            if (values.executiveLeadership)
+              selectedTemplatesList.push("executive_leadership");
+            if (values.productAnnouncements)
+              selectedTemplatesList.push("product_announcements");
+            if (values.positiveMentions) selectedTemplatesList.push("positive_mentions");
+            if (values.negativeMentions) selectedTemplatesList.push("negative_mentions");
+            if (values.conferencesEvents) selectedTemplatesList.push("conferences_events");
+            if (values.officeOpenings) selectedTemplatesList.push("office_openings");
+            if (selectedTemplatesList.length === 0 && !values.customQuery) {
+              await (0, import_client4.showToast)({
+                variant: "error",
+                title: "No templates selected",
+                text: "Please select at least one template or enter a custom query."
+              });
+              return;
+            }
+            const totalMonitors = selectedTemplatesList.length + (values.customQuery ? 1 : 0);
+            const { hideToast: hideCreatingToast } = await (0, import_client4.showToast)({
+              title: "Creating monitors...",
+              text: `Creating ${totalMonitors} monitors for ${totalCompanies} companies`,
+              dismissable: false,
+              variant: "neutral"
+            });
+            const result = await create_bulk_monitors_default({
+              companyRecordIds: values.companyRecordIds.split(","),
+              selectedTemplates: selectedTemplatesList,
+              customQuery: values.customQuery || void 0,
+              cadence: values.cadence,
+              webhookUrl: values.webhookUrl,
+              createdBy: values.createdBy || "attio-user"
+            });
+            await hideCreatingToast();
+            const successCount = result.results.reduce(
+              (sum, r) => sum + r.monitorIds.length,
+              0
+            );
+            const errorCount = result.results.reduce(
+              (sum, r) => sum + (r.errors?.length || 0),
+              0
+            );
+            if (errorCount === 0) {
+              await (0, import_client4.showToast)({
+                title: "Monitors created",
+                text: `Successfully created ${successCount} monitors for ${totalCompanies} companies.`,
+                variant: "success"
+              });
+            } else {
+              await (0, import_client4.showToast)({
+                title: "Monitors partially created",
+                text: `Created ${successCount} monitors. ${errorCount} failed.`,
+                variant: "warning"
+              });
+            }
+            onDone();
+          } catch (error) {
+            await (0, import_client4.showToast)({
+              variant: "error",
+              title: "Failed to create monitors",
+              text: error instanceof Error ? error.message : void 0
+            });
+          }
+        },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "Executive Leadership Changes", name: "executiveLeadership" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "New Product Announcements", name: "productAnnouncements" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "Positive Mentions in Media or Socials", name: "positiveMentions" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "Negative Mentions in Media or Socials", name: "negativeMentions" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "Conferences or Events", name: "conferencesEvents" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Checkbox, { label: "New Office Openings", name: "officeOpenings" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            TextInput,
+            {
+              label: "Custom Query (Optional)",
+              name: "customQuery",
+              placeholder: "Enter custom monitoring query..."
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            TextInput,
+            {
+              label: "Cadence (required)",
+              name: "cadence",
+              placeholder: "Options: hourly, daily, weekly, every_two_weeks"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client4.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(SubmitButton, { label: "Create Monitors" })
+        ]
+      }
+    );
+  }
+
+  // src/record/actions/company-bulk-create-monitors-action.tsx
+  var import_jsx_runtime4 = __toESM(require_jsx_runtime());
+  var companyBulkCreateMonitorsAction = {
+    id: "company-bulk-create-monitors-action",
+    label: "Monitor Companies",
+    objects: ["companies"],
+    onTrigger: async ({ recordIds }) => {
+      try {
+        if (recordIds.length > 50) {
+          await (0, import_client5.showToast)({
+            variant: "error",
+            title: "Too many companies selected",
+            text: "Please select 50 or fewer companies at a time to avoid rate limiting issues."
+          });
+          return;
+        }
+        const connectionTest = await test_connection_default();
+        if (!connectionTest.success) {
+          await (0, import_client5.showToast)({
+            variant: "error",
+            title: "Connection Error",
+            text: connectionTest.message
+          });
+          return;
+        }
+        let webhookUrl;
+        try {
+          webhookUrl = await get_webhook_url_default();
+        } catch (error) {
+          await (0, import_client5.showToast)({
+            variant: "error",
+            title: "Webhook Not Configured",
+            text: "Please go to Settings \u2192 Integrations \u2192 Remove Parallel, then re-add it to register the webhook."
+          });
+          return;
+        }
+        await (0, import_client5.showDialog)({
+          title: "Monitor Multiple Companies",
+          Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            CreateBulkMonitorsDialog,
+            {
+              companyRecordIds: recordIds,
+              webhookUrl,
+              onDone: hideDialog
+            }
+          )
+        });
+      } catch (error) {
+        await (0, import_client5.showToast)({
+          variant: "error",
+          title: "Error",
+          text: error instanceof Error ? error.message : "Failed to load companies"
+        });
+      }
+    }
+  };
+
   // src/app.ts
   var app = {
     record: {
       /** @see https://docs.attio.com/sdk/entry-points/record-action  */
       actions: [companyCreateMonitorAction, testParallelConnectionAction],
       /** @see https://docs.attio.com/sdk/entry-points/bulk-record-action */
-      bulkActions: [],
+      bulkActions: [companyBulkCreateMonitorsAction],
       /** @see https://docs.attio.com/sdk/entry-points/record-widget */
       widgets: []
     },
@@ -4686,7 +4894,7 @@ Key length: ${info.keyLength}`
   };
   var app_settings_default = settingsSchema;
 
-  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-30984-LTUEsXK51KFx-.js
+  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-23273-wf0gEXyn1u1X-.js
   registerSettingsSchema(app_settings_default);
   var recordActions = app?.record?.actions;
   var bulkRecordActions = app?.record?.bulkActions;

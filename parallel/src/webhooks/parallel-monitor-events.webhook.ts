@@ -1,5 +1,6 @@
 import {getWorkspaceConnection, getUserConnection} from "attio/server"
 import {z} from "zod"
+import createNote from "../attio/create-note.server"
 import findCompanyByMonitor from "../attio/find-company-by-monitor.server"
 import {getTextValue} from "../attio/schemas"
 import updateCompany from "../attio/update-company.server"
@@ -27,8 +28,8 @@ const webhookErrorSchema = z.object({
 
 const webhookDataSchema = z.object({
     monitor_id: z.string(),
-    event: webhookEventSchema.optional(),
-    error: webhookErrorSchema.optional(),
+    event: webhookEventSchema.optional().nullable(),
+    error: webhookErrorSchema.optional().nullable(),
     metadata: webhookMetadataSchema,
 })
 
@@ -229,6 +230,27 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
                 lastNewsCheck: new Date().toISOString().split("T")[0], // YYYY-MM-DD
             })
 
+            // Create Note on company record
+            try {
+                await createNote({
+                    recordId: company.id.record_id,
+                    title: `[Monitor Event] ${event.event_group_id}`,
+                    content: formatNoteContent(event, payload.timestamp),
+                })
+
+                logInfo("Note created for event", {
+                    event_group_id: event.event_group_id,
+                    company_record_id: company.id.record_id,
+                })
+            } catch (error) {
+                logError("Failed to create note for event", {
+                    event_group_id: event.event_group_id,
+                    company_record_id: company.id.record_id,
+                    error_msg: error instanceof Error ? error.message : String(error),
+                })
+                // Don't fail the whole webhook if note creation fails
+            }
+
             logInfo("Event processed and added to company", {
                 event_group_id: event.event_group_id,
                 company_record_id: company.id.record_id,
@@ -242,6 +264,28 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             error_msg: error instanceof Error ? error.message : String(error),
         })
     }
+}
+
+/**
+ * Formats event data into Note content
+ */
+function formatNoteContent(event: EventGroupResponse["events"][0], timestamp: string): string {
+    const date = event.event_date || "Date not available"
+    const description = event.output || "No description available"
+    const sources =
+        event.source_urls && event.source_urls.length > 0
+            ? event.source_urls.map((s: string) => `- ${s}`).join("\n")
+            : "- No sources available"
+
+    return `${date}
+
+${description}
+
+Sources:
+${sources}
+
+Detected: ${timestamp}
+Event Group ID: ${event.event_group_id}`
 }
 
 /**

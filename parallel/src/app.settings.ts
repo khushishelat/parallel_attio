@@ -11,19 +11,19 @@ import {Settings, type SettingsSchema} from "attio"
  * experimental_setWorkspaceSetting APIs.
  */
 export const settingsSchema = {
-	workspace: {
-		/**
-		 * The ID of the registered webhook handler
-		 * Set during connection.added event, used during connection.removed
-		 */
-		parallel_webhook_handler_id: Settings.string(),
+    workspace: {
+        /**
+         * The ID of the registered webhook handler
+         * Set during connection.added event, used during connection.removed
+         */
+        parallel_webhook_handler_id: Settings.string(),
 
-		/**
-		 * The webhook URL returned by createWebhookHandler()
-		 * This URL is sent to Parallel API when creating monitors
-		 */
-		parallel_webhook_url: Settings.string(),
-	},
+        /**
+         * The webhook URL returned by createWebhookHandler()
+         * This URL is sent to Parallel API when creating monitors
+         */
+        parallel_webhook_url: Settings.string(),
+    },
 } satisfies SettingsSchema
 
 export default settingsSchema

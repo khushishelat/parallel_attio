@@ -1,5 +1,6 @@
 import type {Connection} from "attio/server"
 import {createWebhookHandler} from "attio/server"
+import ensureCompanyAttributes from "../attio/ensure-company-attributes.server"
 import {logError, logInfo} from "../utils/logger"
 import {setWebhookHandlerId, setWebhookUrl} from "../utils/settings-helpers"
 
@@ -13,14 +14,17 @@ import {setWebhookHandlerId, setWebhookUrl} from "../utils/settings-helpers"
  * If this function throws, the connection will not be saved.
  */
 export default async function connectionAdded({
-	connection: _connection,
+    connection: _connection,
 }: {
-	connection: Connection
+    connection: Connection
 }): Promise<void> {
     try {
         logInfo("Connection added event triggered", {
             action: "register_webhook",
         })
+
+        // Ensure company attributes exist (including pws_monitor_ids)
+        await ensureCompanyAttributes()
 
         // Create webhook handler for Parallel monitor events
         const webhook = await createWebhookHandler({

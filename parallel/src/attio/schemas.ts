@@ -87,3 +87,13 @@ export function getDateValue(
     const active = getActiveValue(values)
     return active?.value ?? null
 }
+
+// Helper to parse comma-separated monitor IDs from pws_monitor_id
+export function getMonitorIds(values: z.infer<typeof textAttributeSchema>[] | undefined): string[] {
+    const value = getTextValue(values)
+    if (!value) return []
+    return value
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+}

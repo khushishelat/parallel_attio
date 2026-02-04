@@ -2,9 +2,9 @@ import type {Connection} from "attio/server"
 import {deleteWebhookHandler} from "attio/server"
 import {logError, logInfo, logWarn} from "../utils/logger"
 import {
-	clearWebhookHandlerId,
-	clearWebhookUrl,
-	getWebhookHandlerId,
+    clearWebhookHandlerId,
+    clearWebhookUrl,
+    getWebhookHandlerId,
 } from "../utils/settings-helpers"
 
 /**
@@ -18,9 +18,9 @@ import {
  * connection removal to succeed even if cleanup fails.
  */
 export default async function connectionRemoved({
-	connection: _connection,
+    connection: _connection,
 }: {
-	connection: Connection
+    connection: Connection
 }): Promise<void> {
     try {
         logInfo("Connection removed event triggered", {

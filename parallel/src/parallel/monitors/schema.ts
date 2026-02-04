@@ -7,7 +7,7 @@ import {z} from "zod"
 // Monitor creation request
 export const createMonitorRequestSchema = z.object({
     query: z.string().min(10).max(500),
-    cadence: z.enum(["hourly", "daily", "weekly"]),
+    cadence: z.enum(["hourly", "daily", "weekly", "every_two_weeks"]),
     webhook: z.object({
         url: z.string().url(),
         event_types: z.array(

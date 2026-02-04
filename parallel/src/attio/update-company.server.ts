@@ -6,6 +6,7 @@ interface UpdateCompanyParams {
     monitorStatus?: "none" | "active" | "paused" | "failed"
     lastNewsCheck?: string // ISO date string
     newsUpdates?: string
+    monitorIds?: string[] // Will be stored as comma-separated values
 }
 
 /**
@@ -29,6 +30,11 @@ export default async function updateCompany(params: UpdateCompanyParams): Promis
 
     if (params.newsUpdates !== undefined) {
         values.pws_news_updates = {value: params.newsUpdates}
+    }
+
+    if (params.monitorIds !== undefined) {
+        // Store as comma-separated string in pws_monitor_id
+        values.pws_monitor_id = {value: params.monitorIds.join(",")}
     }
 
     const requestBody = {
@@ -80,4 +86,55 @@ export default async function updateCompany(params: UpdateCompanyParams): Promis
         console.error("Failed to update company:", error)
         throw error
     }
+}
+
+/**
+ * Appends monitor IDs to a company's existing monitor IDs
+ * Fetches current IDs, merges with new ones, and updates
+ */
+export async function appendMonitorIds({
+    recordId,
+    monitorIds,
+}: {
+    recordId: string
+    monitorIds: string[]
+}): Promise<void> {
+    // Fetch current company to get existing monitor IDs
+    const response = await fetch(`https://api.attio.com/v2/objects/companies/records/${recordId}`, {
+        method: "GET",
+        headers: {
+            Authorization: `Bearer ${ATTIO_API_TOKEN}`,
+            "Content-Type": "application/json",
+        },
+    })
+
+    if (!response.ok) {
+        throw new Error(`Failed to fetch company: ${response.statusText}`)
+    }
+
+    const companyData = await response.json()
+
+    // Parse existing comma-separated monitor IDs from pws_monitor_id
+    const existingMonitorIdsValue =
+        companyData.data?.values?.pws_monitor_id?.find(
+            (v: {active_until: string | null}) => v.active_until === null
+        )?.value || ""
+
+    const existingMonitorIds = existingMonitorIdsValue
+        ? existingMonitorIdsValue
+              .split(",")
+              .map((id: string) => id.trim())
+              .filter(Boolean)
+        : []
+
+    // Merge and deduplicate
+    const allMonitorIds = [...new Set([...existingMonitorIds, ...monitorIds])]
+
+    // Update with merged list
+    await updateCompany({
+        recordId,
+        monitorIds: allMonitorIds,
+    })
+
+    console.log(`✓ Appended ${monitorIds.length} monitor IDs to company ${recordId}`)
 }

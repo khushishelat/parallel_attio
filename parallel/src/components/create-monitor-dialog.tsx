@@ -48,7 +48,11 @@ export function CreateMonitorDialog({
                     await createMonitorAndUpdateCompany(
                         {
                             query: values.query,
-                            cadence: values.cadence as "hourly" | "daily" | "weekly",
+                            cadence: values.cadence as
+                                | "hourly"
+                                | "daily"
+                                | "weekly"
+                                | "every_two_weeks",
                             webhook: {
                                 url: values.webhookUrl,
                                 event_types: [
@@ -86,9 +90,13 @@ export function CreateMonitorDialog({
         >
             <TextInput label="Query" name="query" placeholder="Enter monitoring query..." />
 
-            <TextInput label="Cadence" name="cadence" placeholder="daily, weekly, or hourly" />
+            <TextInput
+                label="Cadence"
+                name="cadence"
+                placeholder="hourly, daily, weekly, or every_two_weeks"
+            />
 
-            <Button label="Cancel" variant="secondary" onClick={onDone} keyboardHint="esc" />
+            <Button label="Cancel" variant="secondary" onClick={onDone} />
             <SubmitButton label="Create Monitor" />
         </Form>
     )
