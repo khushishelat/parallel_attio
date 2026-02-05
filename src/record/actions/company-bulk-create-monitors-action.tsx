@@ -7,6 +7,7 @@ import {CreateBulkMonitorsDialog} from "../../components/create-bulk-monitors-di
 export const companyBulkCreateMonitorsAction: App.Record.BulkAction = {
     id: "company-bulk-create-monitors-action",
     label: "Monitor Companies",
+    icon: "monitor_light.png" as any,
     objects: ["companies"],
     onTrigger: async ({recordIds}: {recordIds: string[]}) => {
         try {

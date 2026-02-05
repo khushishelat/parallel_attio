@@ -9,6 +9,7 @@ import {CreateMonitorDialog} from "../../components/create-monitor-dialog"
 export const companyCreateMonitorAction: App.Record.Action = {
     id: "company-create-monitor-action",
     label: "Create Monitor",
+    icon: "avatar_dark.png" as any,
     objects: ["companies"],
     onTrigger: async ({recordId}: {recordId: string}) => {
         try {

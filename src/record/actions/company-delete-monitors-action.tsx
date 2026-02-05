@@ -7,6 +7,7 @@ import {DeleteMonitorsDialog} from "../../components/delete-monitors-dialog"
 export const companyDeleteMonitorsAction: App.Record.Action = {
     id: "company-delete-monitors-action",
     label: "Delete Monitor(s)",
+    icon: "avatar_dark.png" as any,
     objects: ["companies"],
     onTrigger: async ({recordId}: {recordId: string}) => {
         try {

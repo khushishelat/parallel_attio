@@ -7,6 +7,7 @@ import {EditMonitorDialog} from "../../components/edit-monitor-dialog"
 export const companyEditMonitorAction: App.Record.Action = {
     id: "company-edit-monitor-action",
     label: "Edit Monitor",
+    icon: "avatar_dark.png" as any,
     objects: ["companies"],
     onTrigger: async ({recordId}: {recordId: string}) => {
         try {
