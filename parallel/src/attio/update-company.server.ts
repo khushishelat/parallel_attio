@@ -21,7 +21,8 @@ export default async function updateCompany(params: UpdateCompanyParams): Promis
     }
 
     if (params.monitorStatus !== undefined) {
-        values.pws_monitor_status = {option: params.monitorStatus}
+        // For select attributes, pass the title directly as a string
+        values.pws_monitor_status = params.monitorStatus
     }
 
     if (params.lastNewsCheck !== undefined) {

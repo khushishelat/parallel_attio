@@ -1,5 +1,12 @@
-import {Button, Forms, showToast, useForm} from "attio/client"
+import {Button, Forms, showToast, useForm, type ComboboxOption} from "attio/client"
 import createBulkMonitors from "../parallel/monitors/create-bulk-monitors.server"
+
+const cadenceOptions = [
+    {label: "Hourly", value: "hourly"},
+    {label: "Daily", value: "daily"},
+    {label: "Weekly", value: "weekly"},
+    {label: "Every Two Weeks", value: "every_two_weeks"},
+] satisfies ComboboxOption[]
 
 const formSchema = {
     companyRecordIds: Forms.string(),
@@ -11,7 +18,7 @@ const formSchema = {
     negativeMentions: Forms.boolean(),
     conferencesEvents: Forms.boolean(),
     officeOpenings: Forms.boolean(),
-    customQuery: Forms.string().optional(),
+    customQuery: Forms.string().multiline().optional(),
     cadence: Forms.string(),
 }
 
@@ -26,7 +33,7 @@ export function CreateBulkMonitorsDialog({
     createdBy?: string
     onDone: () => void
 }) {
-    const {Form, Checkbox, TextInput, SubmitButton} = useForm(formSchema, {
+    const {Form, Toggle, TextInput, Combobox, SubmitButton} = useForm(formSchema, {
         companyRecordIds: companyRecordIds.join(","),
         webhookUrl,
         createdBy,
@@ -123,12 +130,12 @@ export function CreateBulkMonitorsDialog({
                 }
             }}
         >
-            <Checkbox label="Executive Leadership Changes" name="executiveLeadership" />
-            <Checkbox label="New Product Announcements" name="productAnnouncements" />
-            <Checkbox label="Positive Mentions in Media or Socials" name="positiveMentions" />
-            <Checkbox label="Negative Mentions in Media or Socials" name="negativeMentions" />
-            <Checkbox label="Conferences or Events" name="conferencesEvents" />
-            <Checkbox label="New Office Openings" name="officeOpenings" />
+            <Toggle label="Executive Leadership Changes" name="executiveLeadership" />
+            <Toggle label="New Product Announcements" name="productAnnouncements" />
+            <Toggle label="Positive Mentions in Media or Socials" name="positiveMentions" />
+            <Toggle label="Negative Mentions in Media or Socials" name="negativeMentions" />
+            <Toggle label="Conferences or Events" name="conferencesEvents" />
+            <Toggle label="New Office Openings" name="officeOpenings" />
 
             <TextInput
                 label="Custom Query (Optional)"
@@ -136,11 +143,7 @@ export function CreateBulkMonitorsDialog({
                 placeholder="Enter custom monitoring query..."
             />
 
-            <TextInput
-                label="Cadence (required)"
-                name="cadence"
-                placeholder="Options: hourly, daily, weekly, every_two_weeks"
-            />
+            <Combobox label="Cadence" name="cadence" options={cadenceOptions} />
 
             <Button label="Cancel" variant="secondary" onClick={onDone} />
             <SubmitButton label="Create Monitors" />

@@ -42,7 +42,6 @@ export default async function createMonitorAndUpdateCompany(
         await updateCompany({
             recordId: companyRecordId,
             parallelMonitorId: response.monitor_id,
-            monitorStatus: "active",
         })
         console.log("✓ Company record updated with monitor info")
 

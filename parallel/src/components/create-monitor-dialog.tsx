@@ -1,6 +1,13 @@
 import {Button, Forms, showToast, useForm} from "attio/client"
 import createMonitorAndUpdateCompany from "../parallel/monitors/create-monitor-and-update-company.server"
 
+const cadenceOptions = [
+    {label: "Hourly", value: "hourly"},
+    {label: "Daily", value: "daily"},
+    {label: "Weekly", value: "weekly"},
+    {label: "Every Two Weeks", value: "every_two_weeks"},
+]
+
 const formSchema = {
     query: Forms.string(),
     cadence: Forms.string(),
@@ -32,7 +39,7 @@ export function CreateMonitorDialog({
 
     const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`
 
-    const {Form, TextInput, SubmitButton} = useForm(formSchema, {
+    const {Form, TextInput, Combobox, SubmitButton} = useForm(formSchema, {
         companyRecordId,
         companyName,
         companyDomain,
@@ -98,11 +105,7 @@ export function CreateMonitorDialog({
         >
             <TextInput label="Query" name="query" placeholder="Enter monitoring query..." />
 
-            <TextInput
-                label="Cadence"
-                name="cadence"
-                placeholder="hourly, daily, weekly, or every_two_weeks"
-            />
+            <Combobox label="Cadence" name="cadence" options={cadenceOptions} />
 
             <Button label="Cancel" variant="secondary" onClick={onDone} />
             <SubmitButton label="Create Monitor" />

@@ -8,7 +8,7 @@ import {CreateMonitorDialog} from "../../components/create-monitor-dialog"
 
 export const companyCreateMonitorAction: App.Record.Action = {
     id: "company-create-monitor-action",
-    label: "Monitor Company News",
+    label: "Create Monitor",
     objects: ["companies"],
     onTrigger: async ({recordId}: {recordId: string}) => {
         try {
@@ -27,7 +27,6 @@ export const companyCreateMonitorAction: App.Record.Action = {
             // Fetch company
             const company = await getCompany(recordId)
             const companyName = getTextValue(company.values.name) || "this company"
-            const existingMonitorId = getTextValue(company.values.pws_monitor_id)
 
             // Extract primary domain
             const domains =
@@ -36,18 +35,6 @@ export const companyCreateMonitorAction: App.Record.Action = {
                     .map((d) => d.domain)
                     .filter(Boolean) || []
             const primaryDomain = domains[0] || ""
-
-            // Check if monitor already exists
-            if (existingMonitorId) {
-                const monitorStatus = company.values.pws_monitor_status?.[0]?.option?.title
-
-                await showToast({
-                    title: "Monitor already active",
-                    text: `Status: ${monitorStatus || "unknown"}`,
-                    variant: "neutral",
-                })
-                return
-            }
 
             // Get webhook URL from workspace settings
             // This URL is registered during connection.added event
@@ -68,7 +55,7 @@ export const companyCreateMonitorAction: App.Record.Action = {
 
             // Show dialog
             await showDialog({
-                title: "Monitor Company News",
+                title: "Create Monitor",
                 Dialog: ({hideDialog}: {hideDialog: () => void}) => (
                     <CreateMonitorDialog
                         companyRecordId={recordId}

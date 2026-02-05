@@ -2,7 +2,7 @@ import {getWorkspaceConnection, getUserConnection} from "attio/server"
 import {z} from "zod"
 import createNote from "../attio/create-note.server"
 import getCompany from "../attio/get-company.server"
-import {getTextValue} from "../attio/schemas"
+import {type AttioCompany, getTextValue} from "../attio/schemas"
 import updateCompany from "../attio/update-company.server"
 import getEventGroup, {type EventGroupResponse} from "../parallel/monitors/get-event-group.server"
 import {dedupeExists, formatMonitorEvent, prependEventBlock} from "../utils/format-monitor-event"
@@ -202,7 +202,7 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
         }
 
         // Fetch company directly by record ID (from webhook metadata)
-        let company
+        let company: AttioCompany
         try {
             company = await getCompany(company_record_id)
         } catch (error) {
@@ -307,13 +307,8 @@ async function handleExecutionFailed(payload: WebhookPayload): Promise<void> {
     const errorMessage = payload.data.error?.message || "Unknown error"
 
     try {
-        // Update status to failed (use company_record_id directly from metadata)
-        await updateCompany({
-            recordId: company_record_id,
-            monitorStatus: "failed",
-        })
-
-        logInfo("Monitor status updated to failed", {
+        // Log the failure (we're not updating status field due to API format issues)
+        logInfo("Monitor execution failed", {
             monitor_id,
             company_record_id,
             error_msg: errorMessage,

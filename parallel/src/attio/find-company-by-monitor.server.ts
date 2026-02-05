@@ -50,10 +50,7 @@ export default async function findCompanyByMonitor(
             if (monitorIds.includes(monitorId)) {
                 return company
             }
-        } catch (error) {
-            // Skip companies that don't parse correctly
-            continue
-        }
+        } catch (_error) {}
     }
 
     return null

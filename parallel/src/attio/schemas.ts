@@ -49,7 +49,7 @@ export const attioCompanySchema = z.object({
             )
             .optional(),
         pws_monitor_id: z.array(textAttributeSchema).optional(),
-        pws_monitor_status: z.array(selectAttributeSchema).optional(),
+        pws_monitor_status: z.any().optional(), // Skip validation for corrupted legacy data
         pws_last_news_check: z.array(dateAttributeSchema).optional(),
         pws_news_updates: z.array(textAttributeSchema).optional(),
     }),

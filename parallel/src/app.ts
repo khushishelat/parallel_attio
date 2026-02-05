@@ -1,17 +1,17 @@
 import type {App} from "attio"
 
 import {companyCreateMonitorAction} from "./record/actions/company-create-monitor-action"
-import {testParallelConnectionAction} from "./record/actions/test-parallel-connection-action"
+import {companyEditMonitorAction} from "./record/actions/company-edit-monitor-action"
+import {companyDeleteMonitorsAction} from "./record/actions/company-delete-monitors-action"
 import {companyBulkCreateMonitorsAction} from "./record/actions/company-bulk-create-monitors-action"
-import {cleanupAllMonitorsAction} from "./record/actions/cleanup-all-monitors-action"
 
 export const app: App = {
     record: {
         /** @see https://docs.attio.com/sdk/entry-points/record-action  */
         actions: [
             companyCreateMonitorAction,
-            testParallelConnectionAction,
-            cleanupAllMonitorsAction,
+            companyEditMonitorAction,
+            companyDeleteMonitorsAction,
         ],
         /** @see https://docs.attio.com/sdk/entry-points/bulk-record-action */
         bulkActions: [companyBulkCreateMonitorsAction],
