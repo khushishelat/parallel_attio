@@ -1,4 +1,5 @@
 import {ATTIO_API_TOKEN} from "attio/server"
+import {logError, logInfo, logWarn} from "../utils/logger"
 
 /**
  * Ensures required Company attributes exist in Attio
@@ -55,8 +56,6 @@ export default async function ensureCompanyAttributes(): Promise<void> {
         },
     ]
 
-    console.log("Ensuring company attributes exist...")
-
     for (const attribute of attributes) {
         try {
             const response = await fetch("https://api.attio.com/v2/objects/companies/attributes", {
@@ -71,9 +70,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
             })
 
             if (response.status === 409) {
-                console.log(`✓ Attribute already exists: ${attribute.api_slug}`)
-
-                // Check if the attribute is archived
+                // Attribute already exists; check whether it is archived
                 const checkResponse = await fetch(
                     `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
                     {
@@ -87,11 +84,7 @@ export default async function ensureCompanyAttributes(): Promise<void> {
                 if (checkResponse.ok) {
                     const attrData = await checkResponse.json()
                     if (attrData.data?.is_archived) {
-                        console.log(
-                            `⚠️  Attribute ${attribute.api_slug} is archived, unarchiving...`
-                        )
-
-                        // Unarchive the attribute
+                        logWarn("Attribute is archived, unarchiving", {slug: attribute.api_slug})
                         const unarchiveResponse = await fetch(
                             `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
                             {
@@ -108,10 +101,8 @@ export default async function ensureCompanyAttributes(): Promise<void> {
                             }
                         )
 
-                        if (unarchiveResponse.ok) {
-                            console.log(`✓ Unarchived attribute: ${attribute.api_slug}`)
-                        } else {
-                            console.error(`Failed to unarchive ${attribute.api_slug}`)
+                        if (!unarchiveResponse.ok) {
+                            logError("Failed to unarchive attribute", {slug: attribute.api_slug})
                         }
                     }
                 }
@@ -125,22 +116,24 @@ export default async function ensureCompanyAttributes(): Promise<void> {
 
             if (!response.ok) {
                 const errorBody = await response.json().catch(() => ({}))
-                console.error(`Failed to create attribute ${attribute.api_slug}:`, {
+                logError("Failed to create attribute", {
+                    slug: attribute.api_slug,
                     status: response.status,
                     errorBody,
                 })
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`)
             }
 
-            console.log(`✓ Created attribute: ${attribute.api_slug}`)
+            logInfo("Created attribute", {slug: attribute.api_slug})
 
             // If it's a select attribute, create the options
             if (attribute.type === "select" && attribute.config?.options) {
                 await ensureSelectOptions(attribute.api_slug, attribute.config.options)
             }
         } catch (error) {
-            console.error(`Failed to create attribute: ${attribute.api_slug}`, {
-                error: error instanceof Error ? error.message : String(error),
+            logError("Failed to create attribute", {
+                slug: attribute.api_slug,
+                error_msg: error instanceof Error ? error.message : String(error),
             })
         }
     }
@@ -153,8 +146,6 @@ async function ensureSelectOptions(
     attributeSlug: string,
     options: Array<{title: string; color: string}>
 ): Promise<void> {
-    console.log(`Creating select options for ${attributeSlug}...`)
-
     for (const option of options) {
         try {
             const response = await fetch(
@@ -173,25 +164,22 @@ async function ensureSelectOptions(
                 }
             )
 
-            if (response.status === 409) {
-                console.log(`  ✓ Option already exists: ${option.title}`)
-                continue
-            }
-
-            if (!response.ok) {
+            // 409 means the option already exists; other failures are
+            // logged without throwing so remaining options still get created
+            if (!response.ok && response.status !== 409) {
                 const errorBody = await response.json().catch(() => ({}))
-                console.error(`  Failed to create option ${option.title}:`, {
+                logError("Failed to create select option", {
+                    slug: attributeSlug,
+                    option: option.title,
                     status: response.status,
                     errorBody,
                 })
-                // Don't throw, just log and continue
-                continue
             }
-
-            console.log(`  ✓ Created option: ${option.title}`)
         } catch (error) {
-            console.error(`  Failed to create option: ${option.title}`, {
-                error: error instanceof Error ? error.message : String(error),
+            logError("Failed to create select option", {
+                slug: attributeSlug,
+                option: option.title,
+                error_msg: error instanceof Error ? error.message : String(error),
             })
         }
     }

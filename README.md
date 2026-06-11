@@ -1,6 +1,6 @@
 # Parallel ⇄ Attio Active Monitoring
 
-An Attio app that integrates with Parallel's Web Systems monitoring API to automatically track and log company news updates.
+An Attio app that integrates with the [Parallel Monitor API](https://docs.parallel.ai/monitor-api/monitor-quickstart) (GA, `/v1/monitors`) to automatically track and log company news updates.
 
 ## Overview
 
@@ -85,7 +85,7 @@ News updates appear in the `news_updates` attribute on the Company record in rev
 ```markdown
 ### Event Date: 2025-01-15
 Detected: 2025-01-15T20:30:00Z
-EventGroupID: mevtgrp_abcdef
+EventID: mevt_abcdef
 
 [Parallel event output content here]
 
@@ -95,6 +95,8 @@ Sources:
 
 ---
 ```
+
+Source URLs come from each event's `basis` citations (Parallel's [Research Basis](https://docs.parallel.ai/monitor-api/monitor-events) framework: citations, reasoning, and confidence per event).
 
 ### Monitor Status
 
@@ -175,12 +177,11 @@ src/
 ├── app.ts                          # Main app entry point
 ├── app.settings.ts                 # App settings schema
 ├── parallel/                       # Parallel API integration
-│   ├── parallel-client.ts          # Generic API client
+│   ├── parallel-client.ts          # Generic fetch wrapper (auth + errors)
 │   ├── parallel-error.ts           # Error handling
 │   └── monitors/
-│       ├── schema.ts               # Zod schemas
-│       ├── create-monitor.server.ts
-│       ├── get-event-group.server.ts
+│       ├── schema.ts               # Zod schemas for the GA Monitor API
+│       ├── api.ts                  # Typed monitor operations (create/update/cancel/events)
 │       └── create-monitor-and-update-company.server.ts
 ├── attio/                          # Attio API integration
 │   ├── schemas.ts                  # Zod schemas
@@ -209,10 +210,10 @@ src/
 
 **Event Ingestion:**
 1. Parallel detects news event
-2. Webhook sent to Attio app
-3. App fetches full event group details
-4. Event formatted as Markdown
-5. Prepended to Company's news_updates
+2. Webhook sent to Attio app with an `event_group_id`
+3. App fetches the execution's events via `GET /v1/monitors/{id}/events?event_group_id=...`
+4. New events (deduped by `event_id`) formatted as Markdown
+5. Prepended to Company's news_updates in a single update, plus one Note
 6. last_news_check updated
 
 ## Troubleshooting
@@ -286,9 +287,11 @@ Enable verbose logging in your Attio app settings.
 
 ### Parallel API
 
-- **Base URL**: `https://api.parallel.ai`
+- **Base URL**: `https://api.parallel.ai` (GA Monitor API under `/v1/monitors`)
 - **Auth**: `x-api-key` header (no Bearer prefix)
-- **Docs**: [Parallel API Documentation](https://docs.parallel.ai)
+- **Monitor type**: `event_stream` with `processor: "base"`
+- **Frequencies**: hourly → `1h`, daily → `1d`, weekly → `7d`, every two weeks → `14d`
+- **Docs**: [Monitor API Quickstart](https://docs.parallel.ai/monitor-api/monitor-quickstart), [Events](https://docs.parallel.ai/monitor-api/monitor-events), [Webhooks](https://docs.parallel.ai/monitor-api/monitor-webhooks)
 
 ### Attio API
 
@@ -300,6 +303,8 @@ Enable verbose logging in your Attio app settings.
 - Webhook payloads validated with Zod
 - All errors return 200 to prevent retry storms
 - No sensitive data logged
+- Webhook HMAC signature verification is not yet implemented; see the
+  [webhook setup guide](https://docs.parallel.ai/resources/webhook-setup) before exposing the endpoint broadly
 
 ## License
 

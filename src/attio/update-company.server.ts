@@ -1,4 +1,5 @@
 import {ATTIO_API_TOKEN} from "attio/server"
+import {logError} from "../utils/logger"
 
 interface UpdateCompanyParams {
     recordId: string
@@ -44,11 +45,6 @@ export default async function updateCompany(params: UpdateCompanyParams): Promis
         },
     }
 
-    console.log("Updating company in Attio:", {
-        recordId: params.recordId,
-        values: values,
-    })
-
     try {
         const response = await fetch(
             `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
@@ -70,21 +66,15 @@ export default async function updateCompany(params: UpdateCompanyParams): Promis
                 errorBody = {statusText: response.statusText}
             }
 
-            console.error("❌ Attio API error:", {
-                status: response.status,
-                statusText: response.statusText,
-                errorBody,
-                requestBody,
-            })
-
             throw new Error(
                 `Failed to update company (${response.status}): ${JSON.stringify(errorBody)}`
             )
         }
-
-        console.log("✓ Company updated successfully in Attio")
     } catch (error) {
-        console.error("Failed to update company:", error)
+        logError("Failed to update company", {
+            company_record_id: params.recordId,
+            error_msg: error instanceof Error ? error.message : String(error),
+        })
         throw error
     }
 }
@@ -136,6 +126,4 @@ export async function appendMonitorIds({
         recordId,
         monitorIds: allMonitorIds,
     })
-
-    console.log(`✓ Appended ${monitorIds.length} monitor IDs to company ${recordId}`)
 }

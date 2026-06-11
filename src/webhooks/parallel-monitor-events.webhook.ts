@@ -1,24 +1,20 @@
-import {getWorkspaceConnection, getUserConnection} from "attio/server"
 import {z} from "zod"
 import createNote from "../attio/create-note.server"
 import getCompany from "../attio/get-company.server"
 import {type AttioCompany, getTextValue} from "../attio/schemas"
 import updateCompany from "../attio/update-company.server"
-import getEventGroup, {type EventGroupResponse} from "../parallel/monitors/get-event-group.server"
+import {getEventGroupEvents} from "../parallel/monitors/api"
+import {eventOutputText, eventSourceUrls, type MonitorEvent} from "../parallel/monitors/schema"
+import ensureParallelConnection from "../utils/ensure-parallel-connection.server"
 import {dedupeExists, formatMonitorEvent, prependEventBlock} from "../utils/format-monitor-event"
 import {logError, logInfo, logWarn} from "../utils/logger"
 
 /**
  * Webhook payload schemas
+ * https://docs.parallel.ai/monitor-api/monitor-webhooks
  */
 const webhookEventSchema = z.object({
     event_group_id: z.string().optional(),
-})
-
-const webhookMetadataSchema = z.object({
-    company_record_id: z.string(),
-    company_name: z.string(),
-    created_by: z.string(),
 })
 
 const webhookErrorSchema = z.object({
@@ -28,9 +24,11 @@ const webhookErrorSchema = z.object({
 
 const webhookDataSchema = z.object({
     monitor_id: z.string(),
-    event: webhookEventSchema.optional().nullable(),
+    event: z.unknown().optional().nullable(),
     error: webhookErrorSchema.optional().nullable(),
-    metadata: webhookMetadataSchema,
+    // Metadata is echoed back from monitor creation; treat it as loosely
+    // typed so payloads from monitors created elsewhere don't fail parsing.
+    metadata: z.record(z.string()).optional().nullable(),
 })
 
 const webhookPayloadSchema = z.object({
@@ -46,14 +44,29 @@ const webhookPayloadSchema = z.object({
 type WebhookPayload = z.infer<typeof webhookPayloadSchema>
 
 /**
+ * Resolves the Attio company record ID from monitor metadata.
+ * Accepts the current `record_id` key and the legacy `company_record_id`
+ * key used by monitors created before the GA migration.
+ */
+function getCompanyRecordId(payload: WebhookPayload): string | undefined {
+    const metadata = payload.data.metadata
+    return metadata?.record_id || metadata?.company_record_id || undefined
+}
+
+/**
  * Handles incoming webhooks from Parallel monitoring service
  * Required: Must be exported as default function for Attio webhook handlers
  */
 export default async function (request: Request): Promise<Response> {
     const receivedAt = new Date().toISOString()
 
+    const respond = (message: string) =>
+        new Response(JSON.stringify({message, received_at: receivedAt}), {
+            status: 200, // Always 200 to prevent retry storms
+            headers: {"Content-Type": "application/json"},
+        })
+
     try {
-        // Parse request body
         const rawBody = await request.text()
         let payload: WebhookPayload
 
@@ -63,145 +76,84 @@ export default async function (request: Request): Promise<Response> {
             logError("Invalid webhook payload", {
                 error_msg: error instanceof Error ? error.message : String(error),
             })
-
-            // Return 200 to prevent retries on invalid payload
-            return new Response(
-                JSON.stringify({
-                    message: "Invalid payload",
-                    received_at: receivedAt,
-                }),
-                {
-                    status: 200,
-                    headers: {"Content-Type": "application/json"},
-                }
-            )
+            return respond("Invalid payload")
         }
 
         logInfo("Webhook received", {
             event_type: payload.type,
             monitor_id: payload.data.monitor_id,
-            company_record_id: payload.data.metadata.company_record_id,
+            company_record_id: getCompanyRecordId(payload),
         })
 
-        // Handle based on event type
         switch (payload.type) {
             case "monitor.event.detected":
                 await handleEventDetected(payload)
                 break
 
             case "monitor.execution.failed":
-                await handleExecutionFailed(payload)
+                logWarn("Monitor execution failed", {
+                    monitor_id: payload.data.monitor_id,
+                    company_record_id: getCompanyRecordId(payload),
+                    error_msg: payload.data.error?.message || "Unknown error",
+                })
                 break
 
             case "monitor.execution.completed":
-                // Just log for now
-                logInfo("Monitor execution completed", {
+                logInfo("Monitor execution completed (no new events)", {
                     monitor_id: payload.data.monitor_id,
                 })
                 break
-
-            default:
-                logInfo("Unknown webhook type", {
-                    event_type: payload.type,
-                })
         }
 
-        return new Response(
-            JSON.stringify({
-                message: "Webhook processed",
-                received_at: receivedAt,
-            }),
-            {
-                status: 200,
-                headers: {"Content-Type": "application/json"},
-            }
-        )
+        return respond("Webhook processed")
     } catch (error) {
         logError("Webhook processing error", {
             error_msg: error instanceof Error ? error.message : String(error),
         })
-
-        // Still return 200 to prevent retries
-        return new Response(
-            JSON.stringify({
-                message: "Internal error",
-                received_at: receivedAt,
-            }),
-            {
-                status: 200,
-                headers: {"Content-Type": "application/json"},
-            }
-        )
+        return respond("Internal error")
     }
 }
 
 /**
- * Handles monitor.event.detected webhook
+ * Handles monitor.event.detected: fetches the execution's events from the
+ * Monitor API, dedupes against previously recorded events, and writes all
+ * new events to the company record in a single update plus one note.
  */
 async function handleEventDetected(payload: WebhookPayload): Promise<void> {
-    if (!payload.data.event) {
-        logWarn("No event data in monitor.event.detected webhook")
-        return
-    }
-
-    if (!payload.data.event.event_group_id) {
-        logWarn("No event_group_id in monitor.event.detected webhook", {
-            monitor_id: payload.data.monitor_id,
-        })
-        return
-    }
-
     const {monitor_id} = payload.data
-    const {event_group_id} = payload.data.event
-    const {company_record_id} = payload.data.metadata
+    const eventParse = webhookEventSchema.safeParse(payload.data.event)
+    const event_group_id = eventParse.success ? eventParse.data.event_group_id : undefined
+
+    if (!event_group_id) {
+        logWarn("No event_group_id in monitor.event.detected webhook", {monitor_id})
+        return
+    }
+
+    const company_record_id = getCompanyRecordId(payload)
+    if (!company_record_id) {
+        logWarn("No company record ID in webhook metadata", {monitor_id, event_group_id})
+        return
+    }
 
     try {
-        // Get API key from workspace or user connection
-        let workspaceConnection: {value?: string} | undefined
+        const apiKey = await ensureParallelConnection()
+
+        let events: MonitorEvent[]
         try {
-            workspaceConnection = getWorkspaceConnection()
-        } catch {
-            // No workspace connection
-        }
-
-        let userConnection: {value?: string} | undefined
-        try {
-            userConnection = getUserConnection()
-        } catch {
-            // No user connection
-        }
-
-        const apiKey = workspaceConnection?.value || userConnection?.value || ""
-
-        if (!apiKey) {
-            logError("Parallel API key not configured")
-            return
-        }
-
-        // Fetch event group
-        let eventGroup: EventGroupResponse
-        try {
-            eventGroup = await getEventGroup(monitor_id, event_group_id, apiKey)
+            events = await getEventGroupEvents(monitor_id, event_group_id, apiKey)
         } catch (error) {
             if (error && typeof error === "object" && "status" in error && error.status === 404) {
-                logWarn("Event group not found", {
-                    monitor_id,
-                    event_group_id,
-                })
+                logWarn("Event group not found", {monitor_id, event_group_id})
                 return
             }
             throw error
         }
 
-        if (!eventGroup.events || eventGroup.events.length === 0) {
-            logWarn("No events in event group", {
-                monitor_id,
-                event_group_id,
-            })
+        if (events.length === 0) {
+            logWarn("No events in event group", {monitor_id, event_group_id})
             return
         }
 
-        // Fetch company directly by record ID (from webhook metadata)
         let company: AttioCompany
         try {
             company = await getCompany(company_record_id)
@@ -214,58 +166,52 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             return
         }
 
-        // Get current news updates
+        // Dedupe against already-recorded events, then write everything once
         const currentNews = getTextValue(company.values.pws_news_updates)
-
-        // Process each event in the group
-        for (const event of eventGroup.events) {
-            // Check for duplicates
-            if (dedupeExists(currentNews, event.event_group_id)) {
-                logInfo("Event already processed (dedupe)", {
-                    event_group_id: event.event_group_id,
-                })
-                continue
+        const newEvents = events.filter((event) => {
+            if (dedupeExists(currentNews, event.event_id)) {
+                logInfo("Event already processed (dedupe)", {event_id: event.event_id})
+                return false
             }
+            return true
+        })
 
-            // Format event block
-            const eventBlock = formatMonitorEvent(event, payload.timestamp)
+        if (newEvents.length === 0) {
+            return
+        }
 
-            // Prepend to news updates
-            const updatedNews = prependEventBlock(currentNews, eventBlock)
+        const combinedBlock = newEvents
+            .map((event) => formatMonitorEvent(event, payload.timestamp))
+            .join("")
 
-            // Update company record
-            await updateCompany({
+        await updateCompany({
+            recordId: company.id.record_id,
+            newsUpdates: prependEventBlock(currentNews, combinedBlock),
+            lastNewsCheck: new Date().toISOString().split("T")[0], // YYYY-MM-DD
+        })
+
+        try {
+            await createNote({
                 recordId: company.id.record_id,
-                newsUpdates: updatedNews,
-                lastNewsCheck: new Date().toISOString().split("T")[0], // YYYY-MM-DD
+                title: `[Monitor Event] ${event_group_id}`,
+                content: newEvents
+                    .map((event) => formatNoteContent(event, payload.timestamp))
+                    .join("\n\n---\n\n"),
             })
-
-            // Create Note on company record
-            try {
-                await createNote({
-                    recordId: company.id.record_id,
-                    title: `[Monitor Event] ${event.event_group_id}`,
-                    content: formatNoteContent(event, payload.timestamp),
-                })
-
-                logInfo("Note created for event", {
-                    event_group_id: event.event_group_id,
-                    company_record_id: company.id.record_id,
-                })
-            } catch (error) {
-                logError("Failed to create note for event", {
-                    event_group_id: event.event_group_id,
-                    company_record_id: company.id.record_id,
-                    error_msg: error instanceof Error ? error.message : String(error),
-                })
-                // Don't fail the whole webhook if note creation fails
-            }
-
-            logInfo("Event processed and added to company", {
-                event_group_id: event.event_group_id,
+        } catch (error) {
+            // Don't fail the whole webhook if note creation fails
+            logError("Failed to create note for events", {
+                event_group_id,
                 company_record_id: company.id.record_id,
+                error_msg: error instanceof Error ? error.message : String(error),
             })
         }
+
+        logInfo("Events processed and added to company", {
+            event_group_id,
+            company_record_id: company.id.record_id,
+            event_count: newEvents.length,
+        })
     } catch (error) {
         logError("Failed to process event.detected webhook", {
             monitor_id,
@@ -279,45 +225,18 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
 /**
  * Formats event data into Note content
  */
-function formatNoteContent(event: EventGroupResponse["events"][0], timestamp: string): string {
-    const date = event.event_date || "Date not available"
-    const description = event.output || "No description available"
+function formatNoteContent(event: MonitorEvent, timestamp: string): string {
+    const urls = eventSourceUrls(event.output)
     const sources =
-        event.source_urls && event.source_urls.length > 0
-            ? event.source_urls.map((s: string) => `- ${s}`).join("\n")
-            : "- No sources available"
+        urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- No sources available"
 
-    return `${date}
+    return `${event.event_date || "Date not available"}
 
-${description}
+${eventOutputText(event.output)}
 
 Sources:
 ${sources}
 
 Detected: ${timestamp}
-Event Group ID: ${event.event_group_id}`
-}
-
-/**
- * Handles monitor.execution.failed webhook
- */
-async function handleExecutionFailed(payload: WebhookPayload): Promise<void> {
-    const {monitor_id} = payload.data
-    const {company_record_id} = payload.data.metadata
-    const errorMessage = payload.data.error?.message || "Unknown error"
-
-    try {
-        // Log the failure (we're not updating status field due to API format issues)
-        logInfo("Monitor execution failed", {
-            monitor_id,
-            company_record_id,
-            error_msg: errorMessage,
-        })
-    } catch (error) {
-        logError("Failed to process execution.failed webhook", {
-            monitor_id,
-            company_record_id,
-            error_msg: error instanceof Error ? error.message : String(error),
-        })
-    }
+Event ID: ${event.event_id}`
 }

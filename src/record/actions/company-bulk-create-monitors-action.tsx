@@ -1,8 +1,8 @@
 import type {App} from "attio"
 import {showDialog, showToast} from "attio/client"
+import {CreateBulkMonitorsDialog} from "../../components/create-bulk-monitors-dialog"
 import testConnection from "../../parallel/test-connection.server"
 import getWebhookUrl from "../../utils/get-webhook-url.server"
-import {CreateBulkMonitorsDialog} from "../../components/create-bulk-monitors-dialog"
 
 export const companyBulkCreateMonitorsAction: App.Record.BulkAction = {
     id: "company-bulk-create-monitors-action",

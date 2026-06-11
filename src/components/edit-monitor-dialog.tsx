@@ -1,4 +1,5 @@
 import {Button, Forms, showToast, useForm} from "attio/client"
+import type {Cadence} from "../parallel/monitors/schema"
 import updateMonitor from "../parallel/monitors/update-monitor.server"
 
 const cadenceOptions = [
@@ -64,11 +65,7 @@ export function EditMonitorDialog({
                     await updateMonitor({
                         monitorId: values.monitorId,
                         query: values.query,
-                        cadence: values.cadence as
-                            | "hourly"
-                            | "daily"
-                            | "weekly"
-                            | "every_two_weeks",
+                        cadence: values.cadence as Cadence,
                     })
 
                     await hideUpdatingToast()

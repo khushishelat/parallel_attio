@@ -1,5 +1,6 @@
-import {Button, Forms, showToast, useForm, type ComboboxOption} from "attio/client"
+import {Button, type ComboboxOption, Forms, showToast, useForm} from "attio/client"
 import createBulkMonitors from "../parallel/monitors/create-bulk-monitors.server"
+import type {Cadence} from "../parallel/monitors/schema"
 
 const cadenceOptions = [
     {label: "Hourly", value: "hourly"},
@@ -86,11 +87,7 @@ export function CreateBulkMonitorsDialog({
                         companyRecordIds: values.companyRecordIds.split(","),
                         selectedTemplates: selectedTemplatesList,
                         customQuery: values.customQuery || undefined,
-                        cadence: values.cadence as
-                            | "hourly"
-                            | "daily"
-                            | "weekly"
-                            | "every_two_weeks",
+                        cadence: values.cadence as Cadence,
                         webhookUrl: values.webhookUrl,
                         createdBy: values.createdBy || "attio-user",
                     })

@@ -1,4 +1,4 @@
-import {getWorkspaceConnection, getUserConnection} from "attio/server"
+import {getUserConnection, getWorkspaceConnection} from "attio/server"
 
 /**
  * Ensures there's a Parallel API key connection (workspace or user)

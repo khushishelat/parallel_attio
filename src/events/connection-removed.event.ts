@@ -39,16 +39,12 @@ export default async function connectionRemoved({
                     webhook_id: webhookId,
                     action: "webhook_deleted",
                 })
-
-                console.log(`✓ Webhook handler deleted: ${webhookId}`)
             } catch (error) {
                 logWarn("Failed to delete webhook handler (may already be deleted)", {
                     webhook_id: webhookId,
                     error_msg: error instanceof Error ? error.message : String(error),
                     action: "webhook_deletion_failed",
                 })
-
-                console.warn(`⚠️  Could not delete webhook handler ${webhookId}:`, error)
             }
         } else {
             logInfo("No webhook handler ID found in settings", {
@@ -63,15 +59,11 @@ export default async function connectionRemoved({
         logInfo("Workspace settings cleared", {
             action: "settings_cleared",
         })
-
-        console.log("✓ Parallel webhook configuration cleared")
     } catch (error) {
         logError("Error during connection removal cleanup", {
             error_msg: error instanceof Error ? error.message : String(error),
             action: "cleanup_error",
         })
-
-        console.error("❌ Cleanup error (non-fatal):", error)
 
         // DO NOT throw - we want connection removal to succeed
         // even if our cleanup fails

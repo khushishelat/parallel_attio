@@ -1,9 +1,8 @@
 import type {App} from "attio"
-
-import {companyCreateMonitorAction} from "./record/actions/company-create-monitor-action"
-import {companyEditMonitorAction} from "./record/actions/company-edit-monitor-action"
-import {companyDeleteMonitorsAction} from "./record/actions/company-delete-monitors-action"
 import {companyBulkCreateMonitorsAction} from "./record/actions/company-bulk-create-monitors-action"
+import {companyCreateMonitorAction} from "./record/actions/company-create-monitor-action"
+import {companyDeleteMonitorsAction} from "./record/actions/company-delete-monitors-action"
+import {companyEditMonitorAction} from "./record/actions/company-edit-monitor-action"
 
 export const app: App = {
     record: {

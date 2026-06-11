@@ -324,8 +324,219 @@
     }
   });
 
-  // src/record/actions/company-create-monitor-action.tsx
+  // src/record/actions/company-bulk-create-monitors-action.tsx
   var import_client2 = __toESM(require_client());
+
+  // src/components/create-bulk-monitors-dialog.tsx
+  var import_client = __toESM(require_client());
+
+  // proxy-server-modules-plugin:../parallel/monitors/create-bulk-monitors.server
+  async function create_bulk_monitors_default(...args) {
+    return runServerFunction("parallel/monitors/create-bulk-monitors.server", args);
+  }
+
+  // src/components/create-bulk-monitors-dialog.tsx
+  var import_jsx_runtime = __toESM(require_jsx_runtime());
+  var cadenceOptions = [
+    { label: "Hourly", value: "hourly" },
+    { label: "Daily", value: "daily" },
+    { label: "Weekly", value: "weekly" },
+    { label: "Every Two Weeks", value: "every_two_weeks" }
+  ];
+  var formSchema = {
+    companyRecordIds: import_client.Forms.string(),
+    webhookUrl: import_client.Forms.string(),
+    createdBy: import_client.Forms.string().optional(),
+    executiveLeadership: import_client.Forms.boolean(),
+    productAnnouncements: import_client.Forms.boolean(),
+    positiveMentions: import_client.Forms.boolean(),
+    negativeMentions: import_client.Forms.boolean(),
+    conferencesEvents: import_client.Forms.boolean(),
+    officeOpenings: import_client.Forms.boolean(),
+    customQuery: import_client.Forms.string().multiline().optional(),
+    cadence: import_client.Forms.string()
+  };
+  function CreateBulkMonitorsDialog({
+    companyRecordIds,
+    webhookUrl,
+    createdBy = "attio-user",
+    onDone
+  }) {
+    const { Form, Toggle, TextInput, Combobox, SubmitButton } = (0, import_client.useForm)(formSchema, {
+      companyRecordIds: companyRecordIds.join(","),
+      webhookUrl,
+      createdBy,
+      executiveLeadership: false,
+      productAnnouncements: false,
+      positiveMentions: false,
+      negativeMentions: false,
+      conferencesEvents: false,
+      officeOpenings: false,
+      customQuery: "",
+      cadence: "daily"
+    });
+    const totalCompanies = companyRecordIds.length;
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+      Form,
+      {
+        onSubmit: async (values) => {
+          try {
+            const selectedTemplatesList = [];
+            if (values.executiveLeadership)
+              selectedTemplatesList.push("executive_leadership");
+            if (values.productAnnouncements)
+              selectedTemplatesList.push("product_announcements");
+            if (values.positiveMentions) selectedTemplatesList.push("positive_mentions");
+            if (values.negativeMentions) selectedTemplatesList.push("negative_mentions");
+            if (values.conferencesEvents) selectedTemplatesList.push("conferences_events");
+            if (values.officeOpenings) selectedTemplatesList.push("office_openings");
+            if (selectedTemplatesList.length === 0 && !values.customQuery) {
+              await (0, import_client.showToast)({
+                variant: "error",
+                title: "No templates selected",
+                text: "Please select at least one template or enter a custom query."
+              });
+              return;
+            }
+            const totalMonitors = selectedTemplatesList.length + (values.customQuery ? 1 : 0);
+            const { hideToast: hideCreatingToast } = await (0, import_client.showToast)({
+              title: "Creating monitors...",
+              text: `Creating ${totalMonitors} monitors for ${totalCompanies} companies`,
+              dismissable: false,
+              variant: "neutral"
+            });
+            const result = await create_bulk_monitors_default({
+              companyRecordIds: values.companyRecordIds.split(","),
+              selectedTemplates: selectedTemplatesList,
+              customQuery: values.customQuery || void 0,
+              cadence: values.cadence,
+              webhookUrl: values.webhookUrl,
+              createdBy: values.createdBy || "attio-user"
+            });
+            await hideCreatingToast();
+            const successCount = result.results.reduce(
+              (sum, r) => sum + r.monitorIds.length,
+              0
+            );
+            const errorCount = result.results.reduce(
+              (sum, r) => sum + (r.errors?.length || 0),
+              0
+            );
+            if (errorCount === 0) {
+              await (0, import_client.showToast)({
+                title: "Monitors created",
+                text: `Successfully created ${successCount} monitors for ${totalCompanies} companies.`,
+                variant: "success"
+              });
+            } else {
+              await (0, import_client.showToast)({
+                title: "Monitors partially created",
+                text: `Created ${successCount} monitors. ${errorCount} failed.`,
+                variant: "warning"
+              });
+            }
+            onDone();
+          } catch (error) {
+            await (0, import_client.showToast)({
+              variant: "error",
+              title: "Failed to create monitors",
+              text: error instanceof Error ? error.message : void 0
+            });
+          }
+        },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "Executive Leadership Changes", name: "executiveLeadership" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "New Product Announcements", name: "productAnnouncements" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "Positive Mentions in Media or Socials", name: "positiveMentions" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "Negative Mentions in Media or Socials", name: "negativeMentions" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "Conferences or Events", name: "conferencesEvents" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { label: "New Office Openings", name: "officeOpenings" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            TextInput,
+            {
+              label: "Custom Query (Optional)",
+              name: "customQuery",
+              placeholder: "Enter custom monitoring query..."
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Combobox, { label: "Cadence", name: "cadence", options: cadenceOptions }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmitButton, { label: "Create Monitors" })
+        ]
+      }
+    );
+  }
+
+  // proxy-server-modules-plugin:../../parallel/test-connection.server
+  async function test_connection_default(...args) {
+    return runServerFunction("parallel/test-connection.server", args);
+  }
+
+  // proxy-server-modules-plugin:../../utils/get-webhook-url.server
+  async function get_webhook_url_default(...args) {
+    return runServerFunction("utils/get-webhook-url.server", args);
+  }
+
+  // src/record/actions/company-bulk-create-monitors-action.tsx
+  var import_jsx_runtime2 = __toESM(require_jsx_runtime());
+  var companyBulkCreateMonitorsAction = {
+    id: "company-bulk-create-monitors-action",
+    label: "Monitor Companies",
+    icon: "monitor_light.png",
+    objects: ["companies"],
+    onTrigger: async ({ recordIds }) => {
+      try {
+        if (recordIds.length > 50) {
+          await (0, import_client2.showToast)({
+            variant: "error",
+            title: "Too many companies selected",
+            text: "Please select 50 or fewer companies at a time to avoid rate limiting issues."
+          });
+          return;
+        }
+        const connectionTest = await test_connection_default();
+        if (!connectionTest.success) {
+          await (0, import_client2.showToast)({
+            variant: "error",
+            title: "Connection Error",
+            text: connectionTest.message
+          });
+          return;
+        }
+        let webhookUrl;
+        try {
+          webhookUrl = await get_webhook_url_default();
+        } catch (_error) {
+          await (0, import_client2.showToast)({
+            variant: "error",
+            title: "Webhook Not Configured",
+            text: "Please go to Settings \u2192 Integrations \u2192 Remove Parallel, then re-add it to register the webhook."
+          });
+          return;
+        }
+        await (0, import_client2.showDialog)({
+          title: "Monitor Multiple Companies",
+          Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            CreateBulkMonitorsDialog,
+            {
+              companyRecordIds: recordIds,
+              webhookUrl,
+              onDone: hideDialog
+            }
+          )
+        });
+      } catch (error) {
+        await (0, import_client2.showToast)({
+          variant: "error",
+          title: "Error",
+          text: error instanceof Error ? error.message : "Failed to load companies"
+        });
+      }
+    }
+  };
+
+  // src/record/actions/company-create-monitor-action.tsx
+  var import_client4 = __toESM(require_client());
 
   // proxy-server-modules-plugin:../../attio/get-company.server
   async function get_company_default(...args) {
@@ -4422,18 +4633,8 @@
     return active?.value ?? null;
   }
 
-  // proxy-server-modules-plugin:../../parallel/test-connection.server
-  async function test_connection_default(...args) {
-    return runServerFunction("parallel/test-connection.server", args);
-  }
-
-  // proxy-server-modules-plugin:../../utils/get-webhook-url.server
-  async function get_webhook_url_default(...args) {
-    return runServerFunction("utils/get-webhook-url.server", args);
-  }
-
   // src/components/create-monitor-dialog.tsx
-  var import_client = __toESM(require_client());
+  var import_client3 = __toESM(require_client());
 
   // proxy-server-modules-plugin:../parallel/monitors/create-monitor-and-update-company.server
   async function create_monitor_and_update_company_default(...args) {
@@ -4441,21 +4642,21 @@
   }
 
   // src/components/create-monitor-dialog.tsx
-  var import_jsx_runtime = __toESM(require_jsx_runtime());
-  var cadenceOptions = [
+  var import_jsx_runtime3 = __toESM(require_jsx_runtime());
+  var cadenceOptions2 = [
     { label: "Hourly", value: "hourly" },
     { label: "Daily", value: "daily" },
     { label: "Weekly", value: "weekly" },
     { label: "Every Two Weeks", value: "every_two_weeks" }
   ];
-  var formSchema = {
-    query: import_client.Forms.string(),
-    cadence: import_client.Forms.string(),
-    companyRecordId: import_client.Forms.string(),
-    companyName: import_client.Forms.string(),
-    companyDomain: import_client.Forms.string().optional(),
-    webhookUrl: import_client.Forms.string(),
-    createdBy: import_client.Forms.string().optional()
+  var formSchema2 = {
+    query: import_client3.Forms.string(),
+    cadence: import_client3.Forms.string(),
+    companyRecordId: import_client3.Forms.string(),
+    companyName: import_client3.Forms.string(),
+    companyDomain: import_client3.Forms.string().optional(),
+    webhookUrl: import_client3.Forms.string(),
+    createdBy: import_client3.Forms.string().optional()
   };
   function CreateMonitorDialog({
     companyRecordId,
@@ -4471,7 +4672,7 @@
 
 `;
     const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`;
-    const { Form, TextInput, Combobox, SubmitButton } = (0, import_client.useForm)(formSchema, {
+    const { Form, TextInput, Combobox, SubmitButton } = (0, import_client3.useForm)(formSchema2, {
       companyRecordId,
       companyName,
       companyDomain,
@@ -4480,45 +4681,33 @@
       cadence: "daily",
       createdBy
     });
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
       Form,
       {
         onSubmit: async (values) => {
           try {
-            const { hideToast: hideCreatingToast } = await (0, import_client.showToast)({
+            const { hideToast: hideCreatingToast } = await (0, import_client3.showToast)({
               title: "Creating monitor...",
               dismissable: false,
               variant: "neutral"
             });
-            await create_monitor_and_update_company_default(
-              {
-                query: values.query,
-                cadence: values.cadence,
-                webhook: {
-                  url: values.webhookUrl,
-                  event_types: [
-                    "monitor.event.detected",
-                    "monitor.execution.completed",
-                    "monitor.execution.failed"
-                  ]
-                },
-                metadata: {
-                  company_record_id: values.companyRecordId,
-                  company_name: values.companyName,
-                  created_by: values.createdBy || "attio-user"
-                }
-              },
-              values.companyRecordId
-            );
+            await create_monitor_and_update_company_default({
+              companyRecordId: values.companyRecordId,
+              companyName: values.companyName,
+              query: values.query,
+              cadence: values.cadence,
+              webhookUrl: values.webhookUrl,
+              createdBy: values.createdBy || "attio-user"
+            });
             await hideCreatingToast();
-            await (0, import_client.showToast)({
+            await (0, import_client3.showToast)({
               title: "Monitor created",
               text: "Updates will appear in News Updates.",
               variant: "success"
             });
             onDone();
           } catch (error) {
-            await (0, import_client.showToast)({
+            await (0, import_client3.showToast)({
               variant: "error",
               title: "Failed to create monitor",
               text: error instanceof Error ? error.message : void 0
@@ -4526,17 +4715,17 @@
           }
         },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextInput, { label: "Query", name: "query", placeholder: "Enter monitoring query..." }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Combobox, { label: "Cadence", name: "cadence", options: cadenceOptions }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_client.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SubmitButton, { label: "Create Monitor" })
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TextInput, { label: "Query", name: "query", placeholder: "Enter monitoring query..." }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Combobox, { label: "Cadence", name: "cadence", options: cadenceOptions2 }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(SubmitButton, { label: "Create Monitor" })
         ]
       }
     );
   }
 
   // src/record/actions/company-create-monitor-action.tsx
-  var import_jsx_runtime2 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime4 = __toESM(require_jsx_runtime());
   var companyCreateMonitorAction = {
     id: "company-create-monitor-action",
     label: "Create Monitor",
@@ -4546,7 +4735,7 @@
       try {
         const connectionTest = await test_connection_default();
         if (!connectionTest.success) {
-          await (0, import_client2.showToast)({
+          await (0, import_client4.showToast)({
             variant: "error",
             title: "Connection Error",
             text: connectionTest.message
@@ -4561,16 +4750,16 @@
         try {
           webhookUrl = await get_webhook_url_default();
         } catch (error) {
-          await (0, import_client2.showToast)({
+          await (0, import_client4.showToast)({
             variant: "error",
             title: "Webhook Not Configured",
             text: error instanceof Error ? error.message : "Please remove and re-add your Parallel connection."
           });
           return;
         }
-        await (0, import_client2.showDialog)({
+        await (0, import_client4.showDialog)({
           title: "Create Monitor",
-          Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
             CreateMonitorDialog,
             {
               companyRecordId: recordId,
@@ -4582,149 +4771,10 @@
           )
         });
       } catch (error) {
-        await (0, import_client2.showToast)({
-          variant: "error",
-          title: "Error",
-          text: error instanceof Error ? error.message : "Failed to load company"
-        });
-      }
-    }
-  };
-
-  // src/record/actions/company-edit-monitor-action.tsx
-  var import_client4 = __toESM(require_client());
-
-  // src/components/edit-monitor-dialog.tsx
-  var import_client3 = __toESM(require_client());
-
-  // proxy-server-modules-plugin:../parallel/monitors/update-monitor.server
-  async function update_monitor_default(...args) {
-    return runServerFunction("parallel/monitors/update-monitor.server", args);
-  }
-
-  // src/components/edit-monitor-dialog.tsx
-  var import_jsx_runtime3 = __toESM(require_jsx_runtime());
-  var cadenceOptions2 = [
-    { label: "Hourly", value: "hourly" },
-    { label: "Daily", value: "daily" },
-    { label: "Weekly", value: "weekly" },
-    { label: "Every Two Weeks", value: "every_two_weeks" }
-  ];
-  var formSchema2 = {
-    monitorId: import_client3.Forms.string(),
-    query: import_client3.Forms.string().multiline(),
-    cadence: import_client3.Forms.string()
-  };
-  function EditMonitorDialog({
-    companyName,
-    companyDomain,
-    monitorIds,
-    onDone
-  }) {
-    const monitorOptions = monitorIds.map((id) => ({
-      label: id,
-      value: id
-    }));
-    const companyContext = companyDomain ? `Company: ${companyName} (${companyDomain})
-
-` : `Company: ${companyName}
-
-`;
-    const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`;
-    const { Form, Combobox, TextInput, SubmitButton } = (0, import_client3.useForm)(formSchema2, {
-      monitorId: "",
-      query: defaultQuery,
-      cadence: "daily"
-    });
-    return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
-      Form,
-      {
-        onSubmit: async (values) => {
-          if (!values.monitorId) {
-            await (0, import_client3.showToast)({
-              variant: "error",
-              title: "No monitor selected",
-              text: "Please select a monitor to edit."
-            });
-            return;
-          }
-          try {
-            const { hideToast: hideUpdatingToast } = await (0, import_client3.showToast)({
-              title: "Updating monitor...",
-              dismissable: false,
-              variant: "neutral"
-            });
-            await update_monitor_default({
-              monitorId: values.monitorId,
-              query: values.query,
-              cadence: values.cadence
-            });
-            await hideUpdatingToast();
-            await (0, import_client3.showToast)({
-              title: "Monitor updated",
-              text: "Monitor has been updated successfully.",
-              variant: "success"
-            });
-            onDone();
-          } catch (error) {
-            await (0, import_client3.showToast)({
-              variant: "error",
-              title: "Failed to update monitor",
-              text: error instanceof Error ? error.message : void 0
-            });
-          }
-        },
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Combobox, { label: "Select Monitor", name: "monitorId", options: monitorOptions }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TextInput, { label: "Query", name: "query", placeholder: "Enter monitoring query..." }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Combobox, { label: "Cadence", name: "cadence", options: cadenceOptions2 }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(import_client3.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(SubmitButton, { label: "Update Monitor" })
-        ]
-      }
-    );
-  }
-
-  // src/record/actions/company-edit-monitor-action.tsx
-  var import_jsx_runtime4 = __toESM(require_jsx_runtime());
-  var companyEditMonitorAction = {
-    id: "company-edit-monitor-action",
-    label: "Edit Monitor",
-    icon: "avatar_dark.png",
-    objects: ["companies"],
-    onTrigger: async ({ recordId }) => {
-      try {
-        const company = await get_company_default(recordId);
-        const companyName = getTextValue(company.values.name) || "this company";
-        const monitorIdsValue = getTextValue(company.values.pws_monitor_id) || "";
-        const monitorIds = monitorIdsValue.split(",").map((id) => id.trim()).filter(Boolean);
-        if (monitorIds.length === 0) {
-          await (0, import_client4.showToast)({
-            title: "No monitors found",
-            text: "This company doesn't have any active monitors to edit.",
-            variant: "neutral"
-          });
-          return;
-        }
-        const domains = company.values.domains?.filter((d) => d.active_until === null).map((d) => d.domain).filter(Boolean) || [];
-        const primaryDomain = domains[0] || "";
-        await (0, import_client4.showDialog)({
-          title: "Edit Monitor",
-          Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-            EditMonitorDialog,
-            {
-              companyName,
-              companyDomain: primaryDomain,
-              monitorIds,
-              onDone: hideDialog
-            }
-          )
-        });
-      } catch (error) {
         await (0, import_client4.showToast)({
           variant: "error",
           title: "Error",
-          text: error instanceof Error ? error.message : "Failed to load monitors"
+          text: error instanceof Error ? error.message : "Failed to load company"
         });
       }
     }
@@ -4880,18 +4930,18 @@
     }
   };
 
-  // src/record/actions/company-bulk-create-monitors-action.tsx
+  // src/record/actions/company-edit-monitor-action.tsx
   var import_client8 = __toESM(require_client());
 
-  // src/components/create-bulk-monitors-dialog.tsx
+  // src/components/edit-monitor-dialog.tsx
   var import_client7 = __toESM(require_client());
 
-  // proxy-server-modules-plugin:../parallel/monitors/create-bulk-monitors.server
-  async function create_bulk_monitors_default(...args) {
-    return runServerFunction("parallel/monitors/create-bulk-monitors.server", args);
+  // proxy-server-modules-plugin:../parallel/monitors/update-monitor.server
+  async function update_monitor_default(...args) {
+    return runServerFunction("parallel/monitors/update-monitor.server", args);
   }
 
-  // src/components/create-bulk-monitors-dialog.tsx
+  // src/components/edit-monitor-dialog.tsx
   var import_jsx_runtime7 = __toESM(require_jsx_runtime());
   var cadenceOptions3 = [
     { label: "Hourly", value: "hourly" },
@@ -4900,173 +4950,111 @@
     { label: "Every Two Weeks", value: "every_two_weeks" }
   ];
   var formSchema3 = {
-    companyRecordIds: import_client7.Forms.string(),
-    webhookUrl: import_client7.Forms.string(),
-    createdBy: import_client7.Forms.string().optional(),
-    executiveLeadership: import_client7.Forms.boolean(),
-    productAnnouncements: import_client7.Forms.boolean(),
-    positiveMentions: import_client7.Forms.boolean(),
-    negativeMentions: import_client7.Forms.boolean(),
-    conferencesEvents: import_client7.Forms.boolean(),
-    officeOpenings: import_client7.Forms.boolean(),
-    customQuery: import_client7.Forms.string().multiline().optional(),
+    monitorId: import_client7.Forms.string(),
+    query: import_client7.Forms.string().multiline(),
     cadence: import_client7.Forms.string()
   };
-  function CreateBulkMonitorsDialog({
-    companyRecordIds,
-    webhookUrl,
-    createdBy = "attio-user",
+  function EditMonitorDialog({
+    companyName,
+    companyDomain,
+    monitorIds,
     onDone
   }) {
-    const { Form, Toggle, TextInput, Combobox, SubmitButton } = (0, import_client7.useForm)(formSchema3, {
-      companyRecordIds: companyRecordIds.join(","),
-      webhookUrl,
-      createdBy,
-      executiveLeadership: false,
-      productAnnouncements: false,
-      positiveMentions: false,
-      negativeMentions: false,
-      conferencesEvents: false,
-      officeOpenings: false,
-      customQuery: "",
+    const monitorOptions = monitorIds.map((id) => ({
+      label: id,
+      value: id
+    }));
+    const companyContext = companyDomain ? `Company: ${companyName} (${companyDomain})
+
+` : `Company: ${companyName}
+
+`;
+    const defaultQuery = `${companyContext}Extract recent news and material updates about ${companyName}. Focus on product launches, funding, partnerships, and leadership changes.`;
+    const { Form, Combobox, TextInput, SubmitButton } = (0, import_client7.useForm)(formSchema3, {
+      monitorId: "",
+      query: defaultQuery,
       cadence: "daily"
     });
-    const totalCompanies = companyRecordIds.length;
     return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
       Form,
       {
         onSubmit: async (values) => {
+          if (!values.monitorId) {
+            await (0, import_client7.showToast)({
+              variant: "error",
+              title: "No monitor selected",
+              text: "Please select a monitor to edit."
+            });
+            return;
+          }
           try {
-            const selectedTemplatesList = [];
-            if (values.executiveLeadership)
-              selectedTemplatesList.push("executive_leadership");
-            if (values.productAnnouncements)
-              selectedTemplatesList.push("product_announcements");
-            if (values.positiveMentions) selectedTemplatesList.push("positive_mentions");
-            if (values.negativeMentions) selectedTemplatesList.push("negative_mentions");
-            if (values.conferencesEvents) selectedTemplatesList.push("conferences_events");
-            if (values.officeOpenings) selectedTemplatesList.push("office_openings");
-            if (selectedTemplatesList.length === 0 && !values.customQuery) {
-              await (0, import_client7.showToast)({
-                variant: "error",
-                title: "No templates selected",
-                text: "Please select at least one template or enter a custom query."
-              });
-              return;
-            }
-            const totalMonitors = selectedTemplatesList.length + (values.customQuery ? 1 : 0);
-            const { hideToast: hideCreatingToast } = await (0, import_client7.showToast)({
-              title: "Creating monitors...",
-              text: `Creating ${totalMonitors} monitors for ${totalCompanies} companies`,
+            const { hideToast: hideUpdatingToast } = await (0, import_client7.showToast)({
+              title: "Updating monitor...",
               dismissable: false,
               variant: "neutral"
             });
-            const result = await create_bulk_monitors_default({
-              companyRecordIds: values.companyRecordIds.split(","),
-              selectedTemplates: selectedTemplatesList,
-              customQuery: values.customQuery || void 0,
-              cadence: values.cadence,
-              webhookUrl: values.webhookUrl,
-              createdBy: values.createdBy || "attio-user"
+            await update_monitor_default({
+              monitorId: values.monitorId,
+              query: values.query,
+              cadence: values.cadence
             });
-            await hideCreatingToast();
-            const successCount = result.results.reduce(
-              (sum, r) => sum + r.monitorIds.length,
-              0
-            );
-            const errorCount = result.results.reduce(
-              (sum, r) => sum + (r.errors?.length || 0),
-              0
-            );
-            if (errorCount === 0) {
-              await (0, import_client7.showToast)({
-                title: "Monitors created",
-                text: `Successfully created ${successCount} monitors for ${totalCompanies} companies.`,
-                variant: "success"
-              });
-            } else {
-              await (0, import_client7.showToast)({
-                title: "Monitors partially created",
-                text: `Created ${successCount} monitors. ${errorCount} failed.`,
-                variant: "warning"
-              });
-            }
+            await hideUpdatingToast();
+            await (0, import_client7.showToast)({
+              title: "Monitor updated",
+              text: "Monitor has been updated successfully.",
+              variant: "success"
+            });
             onDone();
           } catch (error) {
             await (0, import_client7.showToast)({
               variant: "error",
-              title: "Failed to create monitors",
+              title: "Failed to update monitor",
               text: error instanceof Error ? error.message : void 0
             });
           }
         },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "Executive Leadership Changes", name: "executiveLeadership" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "New Product Announcements", name: "productAnnouncements" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "Positive Mentions in Media or Socials", name: "positiveMentions" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "Negative Mentions in Media or Socials", name: "negativeMentions" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "Conferences or Events", name: "conferencesEvents" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Toggle, { label: "New Office Openings", name: "officeOpenings" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
-            TextInput,
-            {
-              label: "Custom Query (Optional)",
-              name: "customQuery",
-              placeholder: "Enter custom monitoring query..."
-            }
-          ),
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Combobox, { label: "Select Monitor", name: "monitorId", options: monitorOptions }),
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(TextInput, { label: "Query", name: "query", placeholder: "Enter monitoring query..." }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Combobox, { label: "Cadence", name: "cadence", options: cadenceOptions3 }),
           /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(import_client7.Button, { label: "Cancel", variant: "secondary", onClick: onDone }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SubmitButton, { label: "Create Monitors" })
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SubmitButton, { label: "Update Monitor" })
         ]
       }
     );
   }
 
-  // src/record/actions/company-bulk-create-monitors-action.tsx
+  // src/record/actions/company-edit-monitor-action.tsx
   var import_jsx_runtime8 = __toESM(require_jsx_runtime());
-  var companyBulkCreateMonitorsAction = {
-    id: "company-bulk-create-monitors-action",
-    label: "Monitor Companies",
-    icon: "monitor_light.png",
+  var companyEditMonitorAction = {
+    id: "company-edit-monitor-action",
+    label: "Edit Monitor",
+    icon: "avatar_dark.png",
     objects: ["companies"],
-    onTrigger: async ({ recordIds }) => {
+    onTrigger: async ({ recordId }) => {
       try {
-        if (recordIds.length > 50) {
+        const company = await get_company_default(recordId);
+        const companyName = getTextValue(company.values.name) || "this company";
+        const monitorIdsValue = getTextValue(company.values.pws_monitor_id) || "";
+        const monitorIds = monitorIdsValue.split(",").map((id) => id.trim()).filter(Boolean);
+        if (monitorIds.length === 0) {
           await (0, import_client8.showToast)({
-            variant: "error",
-            title: "Too many companies selected",
-            text: "Please select 50 or fewer companies at a time to avoid rate limiting issues."
+            title: "No monitors found",
+            text: "This company doesn't have any active monitors to edit.",
+            variant: "neutral"
           });
           return;
         }
-        const connectionTest = await test_connection_default();
-        if (!connectionTest.success) {
-          await (0, import_client8.showToast)({
-            variant: "error",
-            title: "Connection Error",
-            text: connectionTest.message
-          });
-          return;
-        }
-        let webhookUrl;
-        try {
-          webhookUrl = await get_webhook_url_default();
-        } catch (_error) {
-          await (0, import_client8.showToast)({
-            variant: "error",
-            title: "Webhook Not Configured",
-            text: "Please go to Settings \u2192 Integrations \u2192 Remove Parallel, then re-add it to register the webhook."
-          });
-          return;
-        }
+        const domains = company.values.domains?.filter((d) => d.active_until === null).map((d) => d.domain).filter(Boolean) || [];
+        const primaryDomain = domains[0] || "";
         await (0, import_client8.showDialog)({
-          title: "Monitor Multiple Companies",
+          title: "Edit Monitor",
           Dialog: ({ hideDialog }) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
-            CreateBulkMonitorsDialog,
+            EditMonitorDialog,
             {
-              companyRecordIds: recordIds,
-              webhookUrl,
+              companyName,
+              companyDomain: primaryDomain,
+              monitorIds,
               onDone: hideDialog
             }
           )
@@ -5075,7 +5063,7 @@
         await (0, import_client8.showToast)({
           variant: "error",
           title: "Error",
-          text: error instanceof Error ? error.message : "Failed to load companies"
+          text: error instanceof Error ? error.message : "Failed to load monitors"
         });
       }
     }
@@ -5144,7 +5132,7 @@
   };
   var app_settings_default = settingsSchema;
 
-  // ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-26293-0JQbi7EChiv0-.js
+  // ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-28155-IH0yucW0GVxQ-.js
   registerSettingsSchema(app_settings_default);
   var recordActions = app?.record?.actions;
   var bulkRecordActions = app?.record?.bulkActions;

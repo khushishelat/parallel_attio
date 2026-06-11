@@ -1,5 +1,6 @@
 import {Button, Forms, showToast, useForm} from "attio/client"
 import createMonitorAndUpdateCompany from "../parallel/monitors/create-monitor-and-update-company.server"
+import type {Cadence} from "../parallel/monitors/schema"
 
 const cadenceOptions = [
     {label: "Hourly", value: "hourly"},
@@ -60,30 +61,14 @@ export function CreateMonitorDialog({
                         variant: "neutral",
                     })
 
-                    await createMonitorAndUpdateCompany(
-                        {
-                            query: values.query,
-                            cadence: values.cadence as
-                                | "hourly"
-                                | "daily"
-                                | "weekly"
-                                | "every_two_weeks",
-                            webhook: {
-                                url: values.webhookUrl,
-                                event_types: [
-                                    "monitor.event.detected",
-                                    "monitor.execution.completed",
-                                    "monitor.execution.failed",
-                                ],
-                            },
-                            metadata: {
-                                company_record_id: values.companyRecordId,
-                                company_name: values.companyName,
-                                created_by: values.createdBy || "attio-user",
-                            },
-                        },
-                        values.companyRecordId
-                    )
+                    await createMonitorAndUpdateCompany({
+                        companyRecordId: values.companyRecordId,
+                        companyName: values.companyName,
+                        query: values.query,
+                        cadence: values.cadence as Cadence,
+                        webhookUrl: values.webhookUrl,
+                        createdBy: values.createdBy || "attio-user",
+                    })
 
                     await hideCreatingToast()
 

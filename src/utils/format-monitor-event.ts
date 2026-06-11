@@ -1,20 +1,18 @@
-import type {Event} from "../parallel/monitors/schema"
+import {eventOutputText, eventSourceUrls, type MonitorEvent} from "../parallel/monitors/schema"
 
 /**
  * Formats a monitor event into a structured Markdown block
  */
-export function formatMonitorEvent(event: Event, detectionTimeISO: string): string {
-    const sources =
-        event.source_urls && event.source_urls.length > 0
-            ? event.source_urls.map((u) => `- ${u}`).join("\n")
-            : "- none provided"
+export function formatMonitorEvent(event: MonitorEvent, detectionTimeISO: string): string {
+    const urls = eventSourceUrls(event.output)
+    const sources = urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- none provided"
 
     return [
-        `### Event Date: ${event.event_date}`,
+        `### Event Date: ${event.event_date || "unknown"}`,
         `Detected: ${detectionTimeISO}`,
-        `EventGroupID: ${event.event_group_id}`,
+        `EventID: ${event.event_id}`,
         "",
-        event.output.trim(),
+        eventOutputText(event.output),
         "",
         "Sources:",
         sources,
@@ -25,16 +23,16 @@ export function formatMonitorEvent(event: Event, detectionTimeISO: string): stri
 }
 
 /**
- * Checks if an event group ID already exists in the news updates
- * Used for deduplication
+ * Checks if an event ID already exists in the news updates
+ * Used for deduplication across webhook retries
  */
-export function dedupeExists(current: string | null | undefined, eventGroupId: string): boolean {
+export function dedupeExists(current: string | null | undefined, eventId: string): boolean {
     if (!current) return false
-    return current.includes(`EventGroupID: ${eventGroupId}`)
+    return current.includes(`EventID: ${eventId}`)
 }
 
 /**
- * Prepends a new event block to existing news updates
+ * Prepends new event blocks to existing news updates
  * Handles truncation if content exceeds ~200KB
  */
 export function prependEventBlock(

@@ -46,15 +46,11 @@ export default async function connectionAdded({
             webhook_id: webhook.id,
             action: "settings_updated",
         })
-
-        console.log(`✓ Parallel webhook registered successfully: ${webhook.url}`)
     } catch (error) {
         logError("Failed to register webhook handler during connection setup", {
             error_msg: error instanceof Error ? error.message : String(error),
             action: "webhook_registration_failed",
         })
-
-        console.error("❌ Webhook registration failed:", error)
 
         // Throwing here will prevent the connection from being saved
         // This ensures the app cannot be used without proper webhook setup

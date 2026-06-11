@@ -1,53 +1,54 @@
 import ensureCompanyAttributes from "../../attio/ensure-company-attributes.server"
 import updateCompany from "../../attio/update-company.server"
 import ensureParallelConnection from "../../utils/ensure-parallel-connection.server"
-import type {CreateMonitorRequest} from "./schema"
-import createMonitor from "./create-monitor.server"
+import {logError, logInfo} from "../../utils/logger"
+import {buildCreateMonitorRequest, createMonitor} from "./api"
+import type {Cadence} from "./schema"
+
+interface CreateMonitorParams {
+    companyRecordId: string
+    companyName: string
+    query: string
+    cadence: Cadence
+    webhookUrl: string
+    createdBy: string
+}
 
 /**
- * Server function that creates a monitor and updates the company record
- * This handles the API key retrieval from user connection
+ * Creates a monitor in Parallel and stores its ID on the company record
  */
 export default async function createMonitorAndUpdateCompany(
-    request: CreateMonitorRequest,
-    companyRecordId: string
+    params: CreateMonitorParams
 ): Promise<{monitorId: string; status: string}> {
-    console.log("=== Starting Monitor Creation Flow ===", {
-        companyRecordId,
-        query: request.query,
-        cadence: request.cadence,
-    })
+    const {companyRecordId, companyName, query, cadence, webhookUrl, createdBy} = params
 
     try {
-        // Ensure attributes exist
-        console.log("Step 1: Ensuring company attributes exist...")
         await ensureCompanyAttributes()
-        console.log("✓ Company attributes ready")
 
-        // Get API key from connection
-        console.log("Step 2: Getting Parallel API key from connection...")
         const apiKey = await ensureParallelConnection()
-        console.log("✓ API key retrieved")
 
-        // Create monitor in Parallel
-        console.log("Step 3: Creating monitor in Parallel API...")
-        const response = await createMonitor(request, apiKey)
-        console.log("✓ Monitor created successfully:", {
-            monitor_id: response.monitor_id,
-            status: response.status,
-        })
+        const response = await createMonitor(
+            buildCreateMonitorRequest({
+                query,
+                cadence,
+                webhookUrl,
+                metadata: {
+                    record_id: companyRecordId,
+                    company_name: companyName,
+                    created_by: createdBy,
+                },
+            }),
+            apiKey
+        )
 
-        // Update company record in Attio
-        console.log("Step 4: Updating company record in Attio...")
         await updateCompany({
             recordId: companyRecordId,
             parallelMonitorId: response.monitor_id,
         })
-        console.log("✓ Company record updated with monitor info")
 
-        console.log("=== Monitor Creation Flow Complete ===", {
-            monitorId: response.monitor_id,
-            status: response.status,
+        logInfo("Monitor created", {
+            monitor_id: response.monitor_id,
+            company_record_id: companyRecordId,
         })
 
         return {
@@ -55,9 +56,9 @@ export default async function createMonitorAndUpdateCompany(
             status: response.status,
         }
     } catch (error) {
-        console.error("❌ Monitor creation flow failed:", {
-            error: error instanceof Error ? error.message : String(error),
-            companyRecordId,
+        logError("Monitor creation flow failed", {
+            company_record_id: companyRecordId,
+            error_msg: error instanceof Error ? error.message : String(error),
         })
         throw error
     }

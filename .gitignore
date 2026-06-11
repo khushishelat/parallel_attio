@@ -26,3 +26,7 @@ graphql.d.ts
 *.swp
 *.swo
 *~
+
+# Build artifacts
+dist/
+*.tsbuildinfo

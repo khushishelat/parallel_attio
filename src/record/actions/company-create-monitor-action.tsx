@@ -2,9 +2,9 @@ import type {App} from "attio"
 import {showDialog, showToast} from "attio/client"
 import getCompany from "../../attio/get-company.server"
 import {getTextValue} from "../../attio/schemas"
+import {CreateMonitorDialog} from "../../components/create-monitor-dialog"
 import testConnection from "../../parallel/test-connection.server"
 import getWebhookUrl from "../../utils/get-webhook-url.server"
-import {CreateMonitorDialog} from "../../components/create-monitor-dialog"
 
 export const companyCreateMonitorAction: App.Record.Action = {
     id: "company-create-monitor-action",

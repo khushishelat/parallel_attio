@@ -1,8 +1,9 @@
-import {getWorkspaceConnection, getUserConnection} from "attio/server"
 import getCompany from "../../attio/get-company.server"
 import {getTextValue} from "../../attio/schemas"
 import updateCompany from "../../attio/update-company.server"
+import ensureParallelConnection from "../../utils/ensure-parallel-connection.server"
 import {logError, logInfo} from "../../utils/logger"
+import {cancelMonitor} from "./api"
 
 interface DeleteMonitorsParams {
     companyRecordId: string
@@ -15,86 +16,42 @@ interface DeleteMonitorsResult {
     message?: string
 }
 
+/**
+ * Cancels the given monitors in Parallel and removes them from the company record.
+ * Monitors that are already gone (404) count as deleted.
+ */
 export default async function deleteMonitors({
     companyRecordId,
     monitorIds,
 }: DeleteMonitorsParams): Promise<DeleteMonitorsResult> {
     try {
-        // Get API key from workspace or user connection
-        let workspaceConnection: {value?: string} | undefined
-        try {
-            workspaceConnection = getWorkspaceConnection()
-        } catch {
-            // No workspace connection
-        }
+        const apiKey = await ensureParallelConnection()
 
-        let userConnection: {value?: string} | undefined
-        try {
-            userConnection = getUserConnection()
-        } catch {
-            // No user connection
-        }
-
-        const apiKey = workspaceConnection?.value || userConnection?.value || ""
-
-        if (!apiKey) {
-            return {
-                success: false,
-                deletedCount: 0,
-                message: "Parallel API key not configured",
-            }
-        }
-
-        // Delete each monitor via Parallel API
         let deletedCount = 0
         const failedDeletes: string[] = []
 
         for (const monitorId of monitorIds) {
-            try {
-                const response = await fetch(
-                    `https://api.parallel.ai/v1alpha/monitors/${monitorId}`,
-                    {
-                        method: "DELETE",
-                        headers: {
-                            "x-api-key": apiKey,
-                            "Content-Type": "application/json",
-                        },
-                    }
-                )
-
-                if (response.ok) {
-                    deletedCount++
-                    logInfo("Monitor deleted", {monitor_id: monitorId})
-                } else {
-                    failedDeletes.push(monitorId)
-                    logError("Failed to delete monitor", {
-                        monitor_id: monitorId,
-                        status: response.status,
-                    })
-                }
-            } catch (error) {
+            const result = await cancelMonitor(monitorId, apiKey)
+            if (result.status === "failed") {
                 failedDeletes.push(monitorId)
-                logError("Error deleting monitor", {
+                logError("Failed to cancel monitor", {
                     monitor_id: monitorId,
-                    error_msg: error instanceof Error ? error.message : String(error),
+                    error_msg: result.error,
                 })
+            } else {
+                deletedCount++
+                logInfo("Monitor cancelled", {monitor_id: monitorId, status: result.status})
             }
         }
 
-        // Fetch current company data
+        // Remove cancelled monitors from the company record
         const company = await getCompany(companyRecordId)
-        const currentMonitorIdsValue = getTextValue(company.values.pws_monitor_id) || ""
-
-        // Parse current monitor IDs
-        const currentMonitorIds = currentMonitorIdsValue
+        const currentMonitorIds = (getTextValue(company.values.pws_monitor_id) || "")
             .split(",")
             .map((id) => id.trim())
             .filter(Boolean)
-
-        // Remove deleted monitors from the list
         const updatedMonitorIds = currentMonitorIds.filter((id) => !monitorIds.includes(id))
 
-        // Update company record
         await updateCompany({
             recordId: companyRecordId,
             monitorIds: updatedMonitorIds,
@@ -114,10 +71,7 @@ export default async function deleteMonitors({
             }
         }
 
-        return {
-            success: true,
-            deletedCount,
-        }
+        return {success: true, deletedCount}
     } catch (error) {
         logError("Failed to delete monitors", {
             error_msg: error instanceof Error ? error.message : String(error),

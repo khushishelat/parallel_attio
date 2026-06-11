@@ -201,7 +201,7 @@ async function testConnection() {
     action: "test_connection"
   });
   try {
-    const response = await fetch("https://api.parallel.ai/v1alpha/monitors", {
+    const response = await fetch("https://api.parallel.ai/v1/monitors", {
       method: "GET",
       headers: {
         "x-api-key": connection.value,
@@ -265,55 +265,6 @@ var init_test_connection_server = __esm({
   }
 });
 
-// src/parallel/get-connection-info.server.ts
-var get_connection_info_server_exports = {};
-__export(get_connection_info_server_exports, {
-  default: () => getConnectionInfo
-});
-async function getConnectionInfo() {
-  let workspaceConnection;
-  try {
-    workspaceConnection = (0, import_server4.getWorkspaceConnection)();
-  } catch (_error) {
-  }
-  let userConnection;
-  try {
-    userConnection = (0, import_server4.getUserConnection)();
-  } catch (_error) {
-  }
-  const connection = workspaceConnection?.value ? workspaceConnection : userConnection;
-  const connectionType = workspaceConnection?.value ? "workspace" : userConnection?.value ? "user" : "none";
-  const hasConnection = !!connection;
-  const hasValue = !!connection?.value;
-  let keyPreview = "No key found";
-  let keyLength = 0;
-  if (connection?.value) {
-    keyLength = connection.value.length;
-    if (keyLength > 12) {
-      keyPreview = `${connection.value.substring(0, 8)}...${connection.value.substring(keyLength - 4)}`;
-    } else {
-      keyPreview = `${connection.value.substring(0, 3)}...${connection.value.substring(keyLength - 2)}`;
-    }
-  }
-  const testResult = await testConnection();
-  return {
-    hasConnection,
-    hasValue,
-    keyPreview,
-    keyLength,
-    connectionType,
-    testResult
-  };
-}
-var import_server4;
-var init_get_connection_info_server = __esm({
-  "src/parallel/get-connection-info.server.ts"() {
-    "use strict";
-    import_server4 = __toESM(require_server());
-    init_test_connection_server();
-  }
-});
-
 // src/attio/update-company.server.ts
 var update_company_server_exports = {};
 __export(update_company_server_exports, {
@@ -342,17 +293,13 @@ async function updateCompany(params) {
       values
     }
   };
-  console.log("Updating company in Attio:", {
-    recordId: params.recordId,
-    values
-  });
   try {
     const response = await fetch(
       `https://api.attio.com/v2/objects/companies/records/${params.recordId}`,
       {
         method: "PATCH",
         headers: {
-          Authorization: `Bearer ${import_server5.ATTIO_API_TOKEN}`,
+          Authorization: `Bearer ${import_server4.ATTIO_API_TOKEN}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify(requestBody)
@@ -365,19 +312,15 @@ async function updateCompany(params) {
       } catch {
         errorBody = { statusText: response.statusText };
       }
-      console.error("\u274C Attio API error:", {
-        status: response.status,
-        statusText: response.statusText,
-        errorBody,
-        requestBody
-      });
       throw new Error(
         `Failed to update company (${response.status}): ${JSON.stringify(errorBody)}`
       );
     }
-    console.log("\u2713 Company updated successfully in Attio");
   } catch (error) {
-    console.error("Failed to update company:", error);
+    logError("Failed to update company", {
+      company_record_id: params.recordId,
+      error_msg: error instanceof Error ? error.message : String(error)
+    });
     throw error;
   }
 }
@@ -388,7 +331,7 @@ async function appendMonitorIds({
   const response = await fetch(`https://api.attio.com/v2/objects/companies/records/${recordId}`, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${import_server5.ATTIO_API_TOKEN}`,
+      Authorization: `Bearer ${import_server4.ATTIO_API_TOKEN}`,
       "Content-Type": "application/json"
     }
   });
@@ -405,13 +348,13 @@ async function appendMonitorIds({
     recordId,
     monitorIds: allMonitorIds
   });
-  console.log(`\u2713 Appended ${monitorIds.length} monitor IDs to company ${recordId}`);
 }
-var import_server5;
+var import_server4;
 var init_update_company_server = __esm({
   "src/attio/update-company.server.ts"() {
     "use strict";
-    import_server5 = __toESM(require_server());
+    import_server4 = __toESM(require_server());
+    init_logger();
   }
 });
 
@@ -4594,7 +4537,7 @@ async function getCompany(recordId) {
   const response = await fetch(`https://api.attio.com/v2/objects/companies/records/${recordId}`, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${import_server6.ATTIO_API_TOKEN}`,
+      Authorization: `Bearer ${import_server5.ATTIO_API_TOKEN}`,
       "Content-Type": "application/json"
     }
   });
@@ -4604,11 +4547,11 @@ async function getCompany(recordId) {
   const json = await response.json();
   return attioCompanySchema.parse(json.data);
 }
-var import_server6;
+var import_server5;
 var init_get_company_server = __esm({
   "src/attio/get-company.server.ts"() {
     "use strict";
-    import_server6 = __toESM(require_server());
+    import_server5 = __toESM(require_server());
     init_schemas();
   }
 });
@@ -4622,7 +4565,7 @@ async function findCompanyByMonitor(monitorId) {
   const response = await fetch("https://api.attio.com/v2/objects/companies/records/query", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
+      Authorization: `Bearer ${import_server6.ATTIO_API_TOKEN}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -4652,11 +4595,11 @@ async function findCompanyByMonitor(monitorId) {
   }
   return null;
 }
-var import_server7;
+var import_server6;
 var init_find_company_by_monitor_server = __esm({
   "src/attio/find-company-by-monitor.server.ts"() {
     "use strict";
-    import_server7 = __toESM(require_server());
+    import_server6 = __toESM(require_server());
     init_schemas();
   }
 });
@@ -4716,13 +4659,12 @@ async function ensureCompanyAttributes() {
       config: {}
     }
   ];
-  console.log("Ensuring company attributes exist...");
   for (const attribute of attributes) {
     try {
       const response = await fetch("https://api.attio.com/v2/objects/companies/attributes", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
+          Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -4730,12 +4672,11 @@ async function ensureCompanyAttributes() {
         })
       });
       if (response.status === 409) {
-        console.log(`\u2713 Attribute already exists: ${attribute.api_slug}`);
         const checkResponse = await fetch(
           `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
           {
             headers: {
-              Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
+              Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
               "Content-Type": "application/json"
             }
           }
@@ -4743,15 +4684,13 @@ async function ensureCompanyAttributes() {
         if (checkResponse.ok) {
           const attrData = await checkResponse.json();
           if (attrData.data?.is_archived) {
-            console.log(
-              `\u26A0\uFE0F  Attribute ${attribute.api_slug} is archived, unarchiving...`
-            );
+            logWarn("Attribute is archived, unarchiving", { slug: attribute.api_slug });
             const unarchiveResponse = await fetch(
               `https://api.attio.com/v2/objects/companies/attributes/${attribute.api_slug}`,
               {
                 method: "PATCH",
                 headers: {
-                  Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
+                  Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
                   "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
@@ -4761,10 +4700,8 @@ async function ensureCompanyAttributes() {
                 })
               }
             );
-            if (unarchiveResponse.ok) {
-              console.log(`\u2713 Unarchived attribute: ${attribute.api_slug}`);
-            } else {
-              console.error(`Failed to unarchive ${attribute.api_slug}`);
+            if (!unarchiveResponse.ok) {
+              logError("Failed to unarchive attribute", { slug: attribute.api_slug });
             }
           }
         }
@@ -4775,25 +4712,26 @@ async function ensureCompanyAttributes() {
       }
       if (!response.ok) {
         const errorBody = await response.json().catch(() => ({}));
-        console.error(`Failed to create attribute ${attribute.api_slug}:`, {
+        logError("Failed to create attribute", {
+          slug: attribute.api_slug,
           status: response.status,
           errorBody
         });
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      console.log(`\u2713 Created attribute: ${attribute.api_slug}`);
+      logInfo("Created attribute", { slug: attribute.api_slug });
       if (attribute.type === "select" && attribute.config?.options) {
         await ensureSelectOptions(attribute.api_slug, attribute.config.options);
       }
     } catch (error) {
-      console.error(`Failed to create attribute: ${attribute.api_slug}`, {
-        error: error instanceof Error ? error.message : String(error)
+      logError("Failed to create attribute", {
+        slug: attribute.api_slug,
+        error_msg: error instanceof Error ? error.message : String(error)
       });
     }
   }
 }
 async function ensureSelectOptions(attributeSlug, options) {
-  console.log(`Creating select options for ${attributeSlug}...`);
   for (const option of options) {
     try {
       const response = await fetch(
@@ -4801,7 +4739,7 @@ async function ensureSelectOptions(attributeSlug, options) {
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
+            Authorization: `Bearer ${import_server7.ATTIO_API_TOKEN}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
@@ -4811,31 +4749,30 @@ async function ensureSelectOptions(attributeSlug, options) {
           })
         }
       );
-      if (response.status === 409) {
-        console.log(`  \u2713 Option already exists: ${option.title}`);
-        continue;
-      }
-      if (!response.ok) {
+      if (!response.ok && response.status !== 409) {
         const errorBody = await response.json().catch(() => ({}));
-        console.error(`  Failed to create option ${option.title}:`, {
+        logError("Failed to create select option", {
+          slug: attributeSlug,
+          option: option.title,
           status: response.status,
           errorBody
         });
-        continue;
       }
-      console.log(`  \u2713 Created option: ${option.title}`);
     } catch (error) {
-      console.error(`  Failed to create option: ${option.title}`, {
-        error: error instanceof Error ? error.message : String(error)
+      logError("Failed to create select option", {
+        slug: attributeSlug,
+        option: option.title,
+        error_msg: error instanceof Error ? error.message : String(error)
       });
     }
   }
 }
-var import_server8;
+var import_server7;
 var init_ensure_company_attributes_server = __esm({
   "src/attio/ensure-company-attributes.server.ts"() {
     "use strict";
-    import_server8 = __toESM(require_server());
+    import_server7 = __toESM(require_server());
+    init_logger();
   }
 });
 
@@ -4849,15 +4786,11 @@ async function createNote({
   title,
   content
 }) {
-  console.log("Creating note on company:", {
-    recordId,
-    title
-  });
   try {
     const response = await fetch("https://api.attio.com/v2/notes", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${import_server9.ATTIO_API_TOKEN}`,
+        Authorization: `Bearer ${import_server8.ATTIO_API_TOKEN}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
@@ -4876,150 +4809,24 @@ async function createNote({
       } catch {
         errorBody = { statusText: response.statusText };
       }
-      console.error("\u274C Failed to create note:", {
-        status: response.status,
-        statusText: response.statusText,
-        errorBody
-      });
       throw new Error(
         `Failed to create note (${response.status}): ${JSON.stringify(errorBody)}`
       );
     }
-    console.log("\u2713 Note created successfully");
   } catch (error) {
-    console.error("Failed to create note:", error);
-    throw error;
-  }
-}
-var import_server9;
-var init_create_note_server = __esm({
-  "src/attio/create-note.server.ts"() {
-    "use strict";
-    import_server9 = __toESM(require_server());
-  }
-});
-
-// src/parallel/monitors/update-monitor.server.ts
-var update_monitor_server_exports = {};
-__export(update_monitor_server_exports, {
-  default: () => updateMonitor
-});
-async function updateMonitor({
-  monitorId,
-  query,
-  cadence
-}) {
-  let workspaceConnection;
-  try {
-    workspaceConnection = (0, import_server10.getWorkspaceConnection)();
-  } catch {
-  }
-  let userConnection;
-  try {
-    userConnection = (0, import_server10.getUserConnection)();
-  } catch {
-  }
-  const apiKey = workspaceConnection?.value || userConnection?.value || "";
-  if (!apiKey) {
-    throw new Error("Parallel API key not configured");
-  }
-  const requestBody = {};
-  if (query !== void 0) {
-    requestBody.query = query;
-  }
-  if (cadence !== void 0) {
-    requestBody.cadence = cadence;
-  }
-  try {
-    const response = await fetch(`https://api.parallel.ai/v1alpha/monitors/${monitorId}`, {
-      method: "PATCH",
-      headers: {
-        "x-api-key": apiKey,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(requestBody)
-    });
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "Unknown error");
-      logError("Failed to update monitor", {
-        monitor_id: monitorId,
-        status: response.status,
-        error: errorText
-      });
-      throw new Error(`Failed to update monitor: ${response.status} ${errorText}`);
-    }
-    logInfo("Monitor updated successfully", {
-      monitor_id: monitorId,
-      updated_fields: Object.keys(requestBody)
-    });
-  } catch (error) {
-    logError("Error updating monitor", {
-      monitor_id: monitorId,
+    logError("Failed to create note", {
+      company_record_id: recordId,
       error_msg: error instanceof Error ? error.message : String(error)
     });
     throw error;
   }
 }
-var import_server10;
-var init_update_monitor_server = __esm({
-  "src/parallel/monitors/update-monitor.server.ts"() {
+var import_server8;
+var init_create_note_server = __esm({
+  "src/attio/create-note.server.ts"() {
     "use strict";
-    import_server10 = __toESM(require_server());
+    import_server8 = __toESM(require_server());
     init_logger();
-  }
-});
-
-// src/parallel/monitors/get-monitor.server.ts
-var get_monitor_server_exports = {};
-__export(get_monitor_server_exports, {
-  default: () => getMonitor
-});
-async function getMonitor(monitorId) {
-  let workspaceConnection;
-  try {
-    workspaceConnection = (0, import_server11.getWorkspaceConnection)();
-  } catch {
-  }
-  let userConnection;
-  try {
-    userConnection = (0, import_server11.getUserConnection)();
-  } catch {
-  }
-  const apiKey = workspaceConnection?.value || userConnection?.value || "";
-  if (!apiKey) {
-    throw new Error("Parallel API key not configured");
-  }
-  const response = await fetch(`https://api.parallel.ai/v1alpha/monitors/${monitorId}`, {
-    method: "GET",
-    headers: {
-      "x-api-key": apiKey,
-      "Content-Type": "application/json"
-    }
-  });
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => "Unknown error");
-    throw new Error(`Failed to fetch monitor: ${response.status} ${errorText}`);
-  }
-  const data = await response.json();
-  return monitorSchema.parse(data);
-}
-var import_server11, monitorSchema;
-var init_get_monitor_server = __esm({
-  "src/parallel/monitors/get-monitor.server.ts"() {
-    "use strict";
-    import_server11 = __toESM(require_server());
-    init_esm();
-    monitorSchema = external_exports.object({
-      id: external_exports.string(),
-      query: external_exports.string().optional(),
-      cadence: external_exports.enum(["hourly", "daily", "weekly", "every_two_weeks"]).optional(),
-      status: external_exports.string().optional(),
-      webhook: external_exports.object({
-        url: external_exports.string(),
-        event_types: external_exports.array(external_exports.string())
-      }).optional(),
-      metadata: external_exports.record(external_exports.unknown()).optional()
-    });
   }
 });
 
@@ -5076,80 +4883,219 @@ var init_parallel_client = __esm({
 });
 
 // src/parallel/monitors/schema.ts
-var createMonitorRequestSchema, createMonitorResponseSchema, eventSchema, eventGroupResponseSchema;
+function eventOutputText(output) {
+  if (output.type === "text") {
+    return output.content.trim();
+  }
+  return JSON.stringify(output.content, null, 2);
+}
+function eventSourceUrls(output) {
+  const urls = output.basis.flatMap((b) => b.citations.map((c) => c.url)).filter(Boolean);
+  return [...new Set(urls)];
+}
+var CADENCE_TO_FREQUENCY, WEBHOOK_EVENT_TYPES, monitorWebhookSchema, monitorMetadataSchema, createMonitorRequestSchema, monitorResponseSchema, citationSchema, fieldBasisSchema, eventOutputSchema, monitorEventSchema, monitorEventsResponseSchema;
 var init_schema = __esm({
   "src/parallel/monitors/schema.ts"() {
     "use strict";
     init_esm();
+    CADENCE_TO_FREQUENCY = {
+      hourly: "1h",
+      daily: "1d",
+      weekly: "7d",
+      every_two_weeks: "14d"
+    };
+    WEBHOOK_EVENT_TYPES = [
+      "monitor.event.detected",
+      "monitor.execution.completed",
+      "monitor.execution.failed"
+    ];
+    monitorWebhookSchema = external_exports.object({
+      url: external_exports.string().url(),
+      event_types: external_exports.array(external_exports.enum(WEBHOOK_EVENT_TYPES))
+    });
+    monitorMetadataSchema = external_exports.object({
+      record_id: external_exports.string(),
+      company_name: external_exports.string().max(512),
+      created_by: external_exports.string().max(512)
+    });
     createMonitorRequestSchema = external_exports.object({
-      query: external_exports.string().min(10).max(500),
-      cadence: external_exports.enum(["hourly", "daily", "weekly", "every_two_weeks"]),
-      webhook: external_exports.object({
-        url: external_exports.string().url(),
-        event_types: external_exports.array(
-          external_exports.enum([
-            "monitor.event.detected",
-            "monitor.execution.completed",
-            "monitor.execution.failed"
-          ])
-        )
+      type: external_exports.literal("event_stream"),
+      frequency: external_exports.string(),
+      processor: external_exports.enum(["lite", "base"]),
+      settings: external_exports.object({
+        query: external_exports.string().min(10)
       }),
-      metadata: external_exports.object({
-        company_record_id: external_exports.string(),
-        company_name: external_exports.string(),
-        created_by: external_exports.string()
-      })
+      webhook: monitorWebhookSchema,
+      metadata: monitorMetadataSchema
     });
-    createMonitorResponseSchema = external_exports.object({
+    monitorResponseSchema = external_exports.object({
       monitor_id: external_exports.string(),
-      status: external_exports.string(),
-      created_at: external_exports.string()
+      type: external_exports.string(),
+      status: external_exports.enum(["active", "cancelled"]),
+      frequency: external_exports.string(),
+      processor: external_exports.string(),
+      settings: external_exports.object({
+        query: external_exports.string().optional()
+      }).optional(),
+      metadata: external_exports.record(external_exports.string()).nullable().optional(),
+      created_at: external_exports.string(),
+      last_run_at: external_exports.string().nullable().optional()
     });
-    eventSchema = external_exports.object({
+    citationSchema = external_exports.object({
+      url: external_exports.string().optional(),
+      title: external_exports.string().nullable().optional(),
+      excerpts: external_exports.array(external_exports.string()).nullable().optional()
+    });
+    fieldBasisSchema = external_exports.object({
+      field: external_exports.string(),
+      citations: external_exports.array(citationSchema).default([]),
+      reasoning: external_exports.string().nullable().optional(),
+      confidence: external_exports.string().nullable().optional()
+    });
+    eventOutputSchema = external_exports.discriminatedUnion("type", [
+      external_exports.object({
+        type: external_exports.literal("text"),
+        content: external_exports.string(),
+        basis: external_exports.array(fieldBasisSchema).default([])
+      }),
+      external_exports.object({
+        type: external_exports.literal("json"),
+        content: external_exports.unknown(),
+        basis: external_exports.array(fieldBasisSchema).default([])
+      })
+    ]);
+    monitorEventSchema = external_exports.object({
+      event_id: external_exports.string(),
       event_group_id: external_exports.string(),
-      output: external_exports.string(),
-      event_date: external_exports.string(),
-      source_urls: external_exports.array(external_exports.string()).optional().default([])
+      event_date: external_exports.string().nullable(),
+      event_type: external_exports.literal("event_stream").default("event_stream"),
+      output: eventOutputSchema
     });
-    eventGroupResponseSchema = external_exports.object({
-      events: external_exports.array(eventSchema)
+    monitorEventsResponseSchema = external_exports.object({
+      events: external_exports.array(external_exports.unknown()),
+      next_cursor: external_exports.string().nullable().optional()
     });
   }
 });
 
-// src/parallel/monitors/get-event-group.server.ts
-var get_event_group_server_exports = {};
-__export(get_event_group_server_exports, {
-  default: () => getEventGroup
-});
-async function getEventGroup(monitorId, eventGroupId, apiKey) {
+// src/parallel/monitors/api.ts
+function buildCreateMonitorRequest(params) {
+  return {
+    type: "event_stream",
+    frequency: CADENCE_TO_FREQUENCY[params.cadence],
+    processor: "base",
+    settings: { query: params.query },
+    webhook: {
+      url: params.webhookUrl,
+      event_types: [...WEBHOOK_EVENT_TYPES]
+    },
+    metadata: params.metadata
+  };
+}
+async function createMonitor(request, apiKey) {
+  const response = await parallelFetch(
+    MONITORS_PATH,
+    { method: "POST", body: request },
+    apiKey
+  );
+  return monitorResponseSchema.parse(response);
+}
+async function updateMonitor(monitorId, updates, apiKey) {
+  const body = {};
+  if (updates.cadence !== void 0) {
+    body.frequency = CADENCE_TO_FREQUENCY[updates.cadence];
+  }
+  if (updates.query !== void 0) {
+    body.type = "event_stream";
+    body.settings = { query: updates.query };
+  }
+  const response = await parallelFetch(
+    `${MONITORS_PATH}/${monitorId}/update`,
+    { method: "POST", body },
+    apiKey
+  );
+  return monitorResponseSchema.parse(response);
+}
+async function cancelMonitor(monitorId, apiKey) {
+  try {
+    await parallelFetch(
+      `${MONITORS_PATH}/${monitorId}/cancel`,
+      { method: "POST" },
+      apiKey
+    );
+    return { status: "cancelled" };
+  } catch (error) {
+    if (error instanceof ParallelApiError && error.status === 404) {
+      return { status: "not_found" };
+    }
+    return {
+      status: "failed",
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+async function getEventGroupEvents(monitorId, eventGroupId, apiKey) {
   const maxRetries = 1;
-  let lastError;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     try {
       const response = await parallelFetch(
-        `/v1alpha/monitors/${monitorId}/event_groups/${eventGroupId}`,
+        `${MONITORS_PATH}/${monitorId}/events?event_group_id=${encodeURIComponent(eventGroupId)}`,
         { method: "GET" },
         apiKey
       );
-      return eventGroupResponseSchema.parse(response);
+      const { events } = monitorEventsResponseSchema.parse(response);
+      return events.filter(
+        (e) => typeof e === "object" && e !== null && e.event_type === "event_stream"
+      ).map((e) => monitorEventSchema.parse(e));
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      if (error && typeof error === "object" && "status" in error && typeof error.status === "number" && error.status >= 500 && error.status < 600 && attempt < maxRetries) {
-        const delay = 250 + Math.random() * 250;
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        continue;
+      const isRetryable = error instanceof ParallelApiError && error.status >= 500 && error.status < 600;
+      if (!isRetryable || attempt >= maxRetries) {
+        throw error;
       }
-      throw error;
+      const delay = 250 + Math.random() * 250;
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
-  throw lastError || new Error("Failed to fetch event group");
 }
-var init_get_event_group_server = __esm({
-  "src/parallel/monitors/get-event-group.server.ts"() {
+var MONITORS_PATH;
+var init_api = __esm({
+  "src/parallel/monitors/api.ts"() {
     "use strict";
     init_parallel_client();
+    init_parallel_error();
     init_schema();
+    MONITORS_PATH = "/v1/monitors";
+  }
+});
+
+// src/parallel/monitors/update-monitor.server.ts
+var update_monitor_server_exports = {};
+__export(update_monitor_server_exports, {
+  default: () => updateMonitor2
+});
+async function updateMonitor2({
+  monitorId,
+  query,
+  cadence
+}) {
+  const apiKey = await ensureParallelConnection();
+  try {
+    await updateMonitor(monitorId, { query, cadence }, apiKey);
+    logInfo("Monitor updated successfully", { monitor_id: monitorId });
+  } catch (error) {
+    logError("Failed to update monitor", {
+      monitor_id: monitorId,
+      error_msg: error instanceof Error ? error.message : String(error)
+    });
+    throw error;
+  }
+}
+var init_update_monitor_server = __esm({
+  "src/parallel/monitors/update-monitor.server.ts"() {
+    "use strict";
+    init_ensure_parallel_connection_server();
+    init_logger();
+    init_api();
   }
 });
 
@@ -5163,59 +5109,24 @@ async function deleteMonitors({
   monitorIds
 }) {
   try {
-    let workspaceConnection;
-    try {
-      workspaceConnection = (0, import_server12.getWorkspaceConnection)();
-    } catch {
-    }
-    let userConnection;
-    try {
-      userConnection = (0, import_server12.getUserConnection)();
-    } catch {
-    }
-    const apiKey = workspaceConnection?.value || userConnection?.value || "";
-    if (!apiKey) {
-      return {
-        success: false,
-        deletedCount: 0,
-        message: "Parallel API key not configured"
-      };
-    }
+    const apiKey = await ensureParallelConnection();
     let deletedCount = 0;
     const failedDeletes = [];
     for (const monitorId of monitorIds) {
-      try {
-        const response = await fetch(
-          `https://api.parallel.ai/v1alpha/monitors/${monitorId}`,
-          {
-            method: "DELETE",
-            headers: {
-              "x-api-key": apiKey,
-              "Content-Type": "application/json"
-            }
-          }
-        );
-        if (response.ok) {
-          deletedCount++;
-          logInfo("Monitor deleted", { monitor_id: monitorId });
-        } else {
-          failedDeletes.push(monitorId);
-          logError("Failed to delete monitor", {
-            monitor_id: monitorId,
-            status: response.status
-          });
-        }
-      } catch (error) {
+      const result = await cancelMonitor(monitorId, apiKey);
+      if (result.status === "failed") {
         failedDeletes.push(monitorId);
-        logError("Error deleting monitor", {
+        logError("Failed to cancel monitor", {
           monitor_id: monitorId,
-          error_msg: error instanceof Error ? error.message : String(error)
+          error_msg: result.error
         });
+      } else {
+        deletedCount++;
+        logInfo("Monitor cancelled", { monitor_id: monitorId, status: result.status });
       }
     }
     const company = await getCompany(companyRecordId);
-    const currentMonitorIdsValue = getTextValue(company.values.pws_monitor_id) || "";
-    const currentMonitorIds = currentMonitorIdsValue.split(",").map((id) => id.trim()).filter(Boolean);
+    const currentMonitorIds = (getTextValue(company.values.pws_monitor_id) || "").split(",").map((id) => id.trim()).filter(Boolean);
     const updatedMonitorIds = currentMonitorIds.filter((id) => !monitorIds.includes(id));
     await updateCompany({
       recordId: companyRecordId,
@@ -5233,10 +5144,7 @@ async function deleteMonitors({
         message: `Deleted ${deletedCount} monitors, but ${failedDeletes.length} failed.`
       };
     }
-    return {
-      success: true,
-      deletedCount
-    };
+    return { success: true, deletedCount };
   } catch (error) {
     logError("Failed to delete monitors", {
       error_msg: error instanceof Error ? error.message : String(error)
@@ -5248,56 +5156,15 @@ async function deleteMonitors({
     };
   }
 }
-var import_server12;
 var init_delete_monitors_server = __esm({
   "src/parallel/monitors/delete-monitors.server.ts"() {
     "use strict";
-    import_server12 = __toESM(require_server());
     init_get_company_server();
     init_schemas();
     init_update_company_server();
+    init_ensure_parallel_connection_server();
     init_logger();
-  }
-});
-
-// src/parallel/monitors/create-monitor.server.ts
-var create_monitor_server_exports = {};
-__export(create_monitor_server_exports, {
-  default: () => createMonitor
-});
-async function createMonitor(request, apiKey) {
-  console.log("Calling Parallel API to create monitor:", {
-    query: request.query,
-    cadence: request.cadence,
-    webhook_url: request.webhook.url,
-    metadata: request.metadata
-  });
-  try {
-    const response = await parallelFetch(
-      "/v1alpha/monitors",
-      {
-        method: "POST",
-        body: request
-      },
-      apiKey
-    );
-    console.log("Raw response from Parallel API:", response);
-    const validated = createMonitorResponseSchema.parse(response);
-    console.log("\u2713 Response validated successfully");
-    return validated;
-  } catch (error) {
-    console.error("Failed to create monitor in Parallel:", {
-      error: error instanceof Error ? error.message : String(error),
-      request
-    });
-    throw error;
-  }
-}
-var init_create_monitor_server = __esm({
-  "src/parallel/monitors/create-monitor.server.ts"() {
-    "use strict";
-    init_parallel_client();
-    init_schema();
+    init_api();
   }
 });
 
@@ -5306,43 +5173,40 @@ var create_monitor_and_update_company_server_exports = {};
 __export(create_monitor_and_update_company_server_exports, {
   default: () => createMonitorAndUpdateCompany
 });
-async function createMonitorAndUpdateCompany(request, companyRecordId) {
-  console.log("=== Starting Monitor Creation Flow ===", {
-    companyRecordId,
-    query: request.query,
-    cadence: request.cadence
-  });
+async function createMonitorAndUpdateCompany(params) {
+  const { companyRecordId, companyName, query, cadence, webhookUrl, createdBy } = params;
   try {
-    console.log("Step 1: Ensuring company attributes exist...");
     await ensureCompanyAttributes();
-    console.log("\u2713 Company attributes ready");
-    console.log("Step 2: Getting Parallel API key from connection...");
     const apiKey = await ensureParallelConnection();
-    console.log("\u2713 API key retrieved");
-    console.log("Step 3: Creating monitor in Parallel API...");
-    const response = await createMonitor(request, apiKey);
-    console.log("\u2713 Monitor created successfully:", {
-      monitor_id: response.monitor_id,
-      status: response.status
-    });
-    console.log("Step 4: Updating company record in Attio...");
+    const response = await createMonitor(
+      buildCreateMonitorRequest({
+        query,
+        cadence,
+        webhookUrl,
+        metadata: {
+          record_id: companyRecordId,
+          company_name: companyName,
+          created_by: createdBy
+        }
+      }),
+      apiKey
+    );
     await updateCompany({
       recordId: companyRecordId,
       parallelMonitorId: response.monitor_id
     });
-    console.log("\u2713 Company record updated with monitor info");
-    console.log("=== Monitor Creation Flow Complete ===", {
-      monitorId: response.monitor_id,
-      status: response.status
+    logInfo("Monitor created", {
+      monitor_id: response.monitor_id,
+      company_record_id: companyRecordId
     });
     return {
       monitorId: response.monitor_id,
       status: response.status
     };
   } catch (error) {
-    console.error("\u274C Monitor creation flow failed:", {
-      error: error instanceof Error ? error.message : String(error),
-      companyRecordId
+    logError("Monitor creation flow failed", {
+      company_record_id: companyRecordId,
+      error_msg: error instanceof Error ? error.message : String(error)
     });
     throw error;
   }
@@ -5353,7 +5217,8 @@ var init_create_monitor_and_update_company_server = __esm({
     init_ensure_company_attributes_server();
     init_update_company_server();
     init_ensure_parallel_connection_server();
-    init_create_monitor_server();
+    init_logger();
+    init_api();
   }
 });
 
@@ -5374,20 +5239,7 @@ function buildCompanyContext(companyName, domain) {
 }
 async function createBulkMonitors(params) {
   const { companyRecordIds, selectedTemplates, customQuery, cadence, webhookUrl, createdBy } = params;
-  let workspaceConnection;
-  try {
-    workspaceConnection = (0, import_server13.getWorkspaceConnection)();
-  } catch {
-  }
-  let userConnection;
-  try {
-    userConnection = (0, import_server13.getUserConnection)();
-  } catch {
-  }
-  const apiKey = workspaceConnection?.value || userConnection?.value;
-  if (!apiKey) {
-    throw new Error("Parallel API key not configured");
-  }
+  const apiKey = await ensureParallelConnection();
   const results = [];
   let totalCreated = 0;
   for (const companyRecordId of companyRecordIds) {
@@ -5402,95 +5254,56 @@ async function createBulkMonitors(params) {
       const companyName = getTextValue(company.values.name) || "Unknown Company";
       companyResult.companyName = companyName;
       const domains = company.values.domains?.filter((d) => d.active_until === null).map((d) => d.domain).filter(Boolean) || [];
-      const primaryDomain = domains[0] || "";
-      const companyContext = buildCompanyContext(companyName, primaryDomain);
+      const companyContext = buildCompanyContext(companyName, domains[0] || "");
       logInfo("Creating monitors for company", {
         companyRecordId,
         companyName,
-        domain: primaryDomain,
         templateCount: selectedTemplates.length,
         hasCustomQuery: !!customQuery
       });
+      const queries = [];
       for (const templateKey of selectedTemplates) {
         const templateFunc = MONITOR_TEMPLATES[templateKey];
         if (!templateFunc) {
           companyResult.errors.push(`Unknown template: ${templateKey}`);
           continue;
         }
-        try {
-          const templateQuery = templateFunc(companyName);
-          const query = companyContext + templateQuery;
-          const response = await createMonitor(
-            {
-              query,
-              cadence,
-              webhook: {
-                url: webhookUrl,
-                event_types: [
-                  "monitor.event.detected",
-                  "monitor.execution.completed",
-                  "monitor.execution.failed"
-                ]
-              },
-              metadata: {
-                company_record_id: companyRecordId,
-                company_name: companyName,
-                created_by: createdBy
-              }
-            },
-            apiKey
-          );
-          companyResult.monitorIds.push(response.monitor_id);
-          totalCreated++;
-          logInfo("Monitor created from template", {
-            companyRecordId,
-            templateKey,
-            monitorId: response.monitor_id
-          });
-        } catch (error) {
-          const errorMsg = `Failed to create ${templateKey} monitor: ${error instanceof Error ? error.message : String(error)}`;
-          companyResult.errors.push(errorMsg);
-          logError("Failed to create monitor from template", {
-            companyRecordId,
-            templateKey,
-            error_msg: error instanceof Error ? error.message : String(error)
-          });
-        }
+        queries.push({
+          label: templateKey,
+          query: companyContext + templateFunc(companyName)
+        });
       }
       if (customQuery && customQuery.trim().length > 0) {
+        queries.push({ label: "custom", query: companyContext + customQuery });
+      }
+      for (const { label, query } of queries) {
         try {
-          const query = companyContext + customQuery;
           const response = await createMonitor(
-            {
+            buildCreateMonitorRequest({
               query,
               cadence,
-              webhook: {
-                url: webhookUrl,
-                event_types: [
-                  "monitor.event.detected",
-                  "monitor.execution.completed",
-                  "monitor.execution.failed"
-                ]
-              },
+              webhookUrl,
               metadata: {
-                company_record_id: companyRecordId,
+                record_id: companyRecordId,
                 company_name: companyName,
                 created_by: createdBy
               }
-            },
+            }),
             apiKey
           );
           companyResult.monitorIds.push(response.monitor_id);
           totalCreated++;
-          logInfo("Monitor created from custom query", {
+          logInfo("Monitor created", {
             companyRecordId,
+            template: label,
             monitorId: response.monitor_id
           });
         } catch (error) {
-          const errorMsg = `Failed to create custom monitor: ${error instanceof Error ? error.message : String(error)}`;
+          const errorMsg = `Failed to create ${label} monitor: ${error instanceof Error ? error.message : String(error)}`;
           companyResult.errors.push(errorMsg);
-          logError("Failed to create monitor from custom query", {
+          logError("Failed to create monitor", {
             companyRecordId,
+            template: label,
             error_msg: error instanceof Error ? error.message : String(error)
           });
         }
@@ -5500,10 +5313,6 @@ async function createBulkMonitors(params) {
           await appendMonitorIds({
             recordId: companyRecordId,
             monitorIds: companyResult.monitorIds
-          });
-          logInfo("Updated company with monitor IDs", {
-            companyRecordId,
-            monitorCount: companyResult.monitorIds.length
           });
         } catch (error) {
           const errorMsg = `Failed to update company with monitor IDs: ${error instanceof Error ? error.message : String(error)}`;
@@ -5534,16 +5343,16 @@ async function createBulkMonitors(params) {
     results
   };
 }
-var import_server13, MONITOR_TEMPLATES;
+var MONITOR_TEMPLATES;
 var init_create_bulk_monitors_server = __esm({
   "src/parallel/monitors/create-bulk-monitors.server.ts"() {
     "use strict";
-    import_server13 = __toESM(require_server());
-    init_update_company_server();
     init_get_company_server();
     init_schemas();
+    init_update_company_server();
+    init_ensure_parallel_connection_server();
     init_logger();
-    init_create_monitor_server();
+    init_api();
     MONITOR_TEMPLATES = {
       executive_leadership: (companyName) => `Monitor for executive leadership changes at ${companyName}. Track appointments, departures, and role changes of C-suite executives and board members.`,
       product_announcements: (companyName) => `Monitor for new product announcements and launches by ${companyName}. Track product releases, feature updates, and service launches.`,
@@ -5562,28 +5371,13 @@ __export(cancel_all_monitors_server_exports, {
 });
 async function cancelAllMonitors() {
   logInfo("Starting bulk monitor cancellation");
-  let apiKey;
-  try {
-    const workspaceConn = (0, import_server14.getWorkspaceConnection)();
-    apiKey = workspaceConn?.value;
-  } catch {
-  }
-  if (!apiKey) {
-    try {
-      const userConn = (0, import_server14.getUserConnection)();
-      apiKey = userConn?.value;
-    } catch {
-    }
-  }
-  if (!apiKey) {
-    throw new Error("Parallel API key not configured");
-  }
+  const apiKey = await ensureParallelConnection();
   const companiesResponse = await fetch(
     "https://api.attio.com/v2/objects/companies/records/query",
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${import_server14.ATTIO_API_TOKEN}`,
+        Authorization: `Bearer ${import_server9.ATTIO_API_TOKEN}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
@@ -5659,64 +5453,29 @@ async function cancelAllMonitors() {
     totalNotFound
   };
 }
-async function cancelMonitor(monitorId, apiKey) {
-  try {
-    const response = await fetch(`https://api.parallel.ai/v1alpha/monitors/${monitorId}`, {
-      method: "DELETE",
-      headers: {
-        "x-api-key": apiKey,
-        "Content-Type": "application/json"
-      }
-    });
-    if (response.status === 404) {
-      logWarn("Monitor not found (may already be deleted)", { monitorId });
-      return { status: "not_found" };
-    }
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => "Unknown error");
-      logError("Failed to cancel monitor", {
-        monitorId,
-        status: response.status,
-        error: errorBody
-      });
-      return {
-        status: "failed",
-        error: `HTTP ${response.status}: ${errorBody}`
-      };
-    }
-    logInfo("Monitor cancelled successfully", { monitorId });
-    return { status: "cancelled" };
-  } catch (error) {
-    logError("Error cancelling monitor", {
-      monitorId,
-      error_msg: error instanceof Error ? error.message : String(error)
-    });
-    return {
-      status: "failed",
-      error: error instanceof Error ? error.message : String(error)
-    };
-  }
-}
-var import_server14;
+var import_server9;
 var init_cancel_all_monitors_server = __esm({
   "src/parallel/monitors/cancel-all-monitors.server.ts"() {
     "use strict";
-    import_server14 = __toESM(require_server());
+    import_server9 = __toESM(require_server());
     init_schemas();
     init_update_company_server();
+    init_ensure_parallel_connection_server();
     init_logger();
+    init_api();
   }
 });
 
 // src/utils/format-monitor-event.ts
 function formatMonitorEvent(event, detectionTimeISO) {
-  const sources = event.source_urls && event.source_urls.length > 0 ? event.source_urls.map((u) => `- ${u}`).join("\n") : "- none provided";
+  const urls = eventSourceUrls(event.output);
+  const sources = urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- none provided";
   return [
-    `### Event Date: ${event.event_date}`,
+    `### Event Date: ${event.event_date || "unknown"}`,
     `Detected: ${detectionTimeISO}`,
-    `EventGroupID: ${event.event_group_id}`,
+    `EventID: ${event.event_id}`,
     "",
-    event.output.trim(),
+    eventOutputText(event.output),
     "",
     "Sources:",
     sources,
@@ -5725,9 +5484,9 @@ function formatMonitorEvent(event, detectionTimeISO) {
     ""
   ].join("\n");
 }
-function dedupeExists(current, eventGroupId) {
+function dedupeExists(current, eventId) {
   if (!current) return false;
-  return current.includes(`EventGroupID: ${eventGroupId}`);
+  return current.includes(`EventID: ${eventId}`);
 }
 function prependEventBlock(existingNews, newBlock) {
   const MAX_SIZE = 200 * 1024;
@@ -5744,6 +5503,7 @@ function prependEventBlock(existingNews, newBlock) {
 var init_format_monitor_event = __esm({
   "src/utils/format-monitor-event.ts"() {
     "use strict";
+    init_schema();
   }
 });
 
@@ -5752,8 +5512,17 @@ var parallel_monitor_events_webhook_exports = {};
 __export(parallel_monitor_events_webhook_exports, {
   default: () => parallel_monitor_events_webhook_default
 });
+function getCompanyRecordId(payload) {
+  const metadata = payload.data.metadata;
+  return metadata?.record_id || metadata?.company_record_id || void 0;
+}
 async function parallel_monitor_events_webhook_default(request) {
   const receivedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const respond = (message) => new Response(JSON.stringify({ message, received_at: receivedAt }), {
+    status: 200,
+    // Always 200 to prevent retry storms
+    headers: { "Content-Type": "application/json" }
+  });
   try {
     const rawBody = await request.text();
     let payload;
@@ -5763,113 +5532,65 @@ async function parallel_monitor_events_webhook_default(request) {
       logError("Invalid webhook payload", {
         error_msg: error instanceof Error ? error.message : String(error)
       });
-      return new Response(
-        JSON.stringify({
-          message: "Invalid payload",
-          received_at: receivedAt
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        }
-      );
+      return respond("Invalid payload");
     }
     logInfo("Webhook received", {
       event_type: payload.type,
       monitor_id: payload.data.monitor_id,
-      company_record_id: payload.data.metadata.company_record_id
+      company_record_id: getCompanyRecordId(payload)
     });
     switch (payload.type) {
       case "monitor.event.detected":
         await handleEventDetected(payload);
         break;
       case "monitor.execution.failed":
-        await handleExecutionFailed(payload);
+        logWarn("Monitor execution failed", {
+          monitor_id: payload.data.monitor_id,
+          company_record_id: getCompanyRecordId(payload),
+          error_msg: payload.data.error?.message || "Unknown error"
+        });
         break;
       case "monitor.execution.completed":
-        logInfo("Monitor execution completed", {
+        logInfo("Monitor execution completed (no new events)", {
           monitor_id: payload.data.monitor_id
         });
         break;
-      default:
-        logInfo("Unknown webhook type", {
-          event_type: payload.type
-        });
     }
-    return new Response(
-      JSON.stringify({
-        message: "Webhook processed",
-        received_at: receivedAt
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
+    return respond("Webhook processed");
   } catch (error) {
     logError("Webhook processing error", {
       error_msg: error instanceof Error ? error.message : String(error)
     });
-    return new Response(
-      JSON.stringify({
-        message: "Internal error",
-        received_at: receivedAt
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
+    return respond("Internal error");
   }
 }
 async function handleEventDetected(payload) {
-  if (!payload.data.event) {
-    logWarn("No event data in monitor.event.detected webhook");
-    return;
-  }
-  if (!payload.data.event.event_group_id) {
-    logWarn("No event_group_id in monitor.event.detected webhook", {
-      monitor_id: payload.data.monitor_id
-    });
-    return;
-  }
   const { monitor_id } = payload.data;
-  const { event_group_id } = payload.data.event;
-  const { company_record_id } = payload.data.metadata;
+  const eventParse = webhookEventSchema.safeParse(payload.data.event);
+  const event_group_id = eventParse.success ? eventParse.data.event_group_id : void 0;
+  if (!event_group_id) {
+    logWarn("No event_group_id in monitor.event.detected webhook", { monitor_id });
+    return;
+  }
+  const company_record_id = getCompanyRecordId(payload);
+  if (!company_record_id) {
+    logWarn("No company record ID in webhook metadata", { monitor_id, event_group_id });
+    return;
+  }
   try {
-    let workspaceConnection;
+    const apiKey = await ensureParallelConnection();
+    let events;
     try {
-      workspaceConnection = (0, import_server15.getWorkspaceConnection)();
-    } catch {
-    }
-    let userConnection;
-    try {
-      userConnection = (0, import_server15.getUserConnection)();
-    } catch {
-    }
-    const apiKey = workspaceConnection?.value || userConnection?.value || "";
-    if (!apiKey) {
-      logError("Parallel API key not configured");
-      return;
-    }
-    let eventGroup;
-    try {
-      eventGroup = await getEventGroup(monitor_id, event_group_id, apiKey);
+      events = await getEventGroupEvents(monitor_id, event_group_id, apiKey);
     } catch (error) {
       if (error && typeof error === "object" && "status" in error && error.status === 404) {
-        logWarn("Event group not found", {
-          monitor_id,
-          event_group_id
-        });
+        logWarn("Event group not found", { monitor_id, event_group_id });
         return;
       }
       throw error;
     }
-    if (!eventGroup.events || eventGroup.events.length === 0) {
-      logWarn("No events in event group", {
-        monitor_id,
-        event_group_id
-      });
+    if (events.length === 0) {
+      logWarn("No events in event group", { monitor_id, event_group_id });
       return;
     }
     let company;
@@ -5884,43 +5605,41 @@ async function handleEventDetected(payload) {
       return;
     }
     const currentNews = getTextValue(company.values.pws_news_updates);
-    for (const event of eventGroup.events) {
-      if (dedupeExists(currentNews, event.event_group_id)) {
-        logInfo("Event already processed (dedupe)", {
-          event_group_id: event.event_group_id
-        });
-        continue;
+    const newEvents = events.filter((event) => {
+      if (dedupeExists(currentNews, event.event_id)) {
+        logInfo("Event already processed (dedupe)", { event_id: event.event_id });
+        return false;
       }
-      const eventBlock = formatMonitorEvent(event, payload.timestamp);
-      const updatedNews = prependEventBlock(currentNews, eventBlock);
-      await updateCompany({
+      return true;
+    });
+    if (newEvents.length === 0) {
+      return;
+    }
+    const combinedBlock = newEvents.map((event) => formatMonitorEvent(event, payload.timestamp)).join("");
+    await updateCompany({
+      recordId: company.id.record_id,
+      newsUpdates: prependEventBlock(currentNews, combinedBlock),
+      lastNewsCheck: (/* @__PURE__ */ new Date()).toISOString().split("T")[0]
+      // YYYY-MM-DD
+    });
+    try {
+      await createNote({
         recordId: company.id.record_id,
-        newsUpdates: updatedNews,
-        lastNewsCheck: (/* @__PURE__ */ new Date()).toISOString().split("T")[0]
-        // YYYY-MM-DD
+        title: `[Monitor Event] ${event_group_id}`,
+        content: newEvents.map((event) => formatNoteContent(event, payload.timestamp)).join("\n\n---\n\n")
       });
-      try {
-        await createNote({
-          recordId: company.id.record_id,
-          title: `[Monitor Event] ${event.event_group_id}`,
-          content: formatNoteContent(event, payload.timestamp)
-        });
-        logInfo("Note created for event", {
-          event_group_id: event.event_group_id,
-          company_record_id: company.id.record_id
-        });
-      } catch (error) {
-        logError("Failed to create note for event", {
-          event_group_id: event.event_group_id,
-          company_record_id: company.id.record_id,
-          error_msg: error instanceof Error ? error.message : String(error)
-        });
-      }
-      logInfo("Event processed and added to company", {
-        event_group_id: event.event_group_id,
-        company_record_id: company.id.record_id
+    } catch (error) {
+      logError("Failed to create note for events", {
+        event_group_id,
+        company_record_id: company.id.record_id,
+        error_msg: error instanceof Error ? error.message : String(error)
       });
     }
+    logInfo("Events processed and added to company", {
+      event_group_id,
+      company_record_id: company.id.record_id,
+      event_count: newEvents.length
+    });
   } catch (error) {
     logError("Failed to process event.detected webhook", {
       monitor_id,
@@ -5931,57 +5650,34 @@ async function handleEventDetected(payload) {
   }
 }
 function formatNoteContent(event, timestamp) {
-  const date = event.event_date || "Date not available";
-  const description = event.output || "No description available";
-  const sources = event.source_urls && event.source_urls.length > 0 ? event.source_urls.map((s) => `- ${s}`).join("\n") : "- No sources available";
-  return `${date}
+  const urls = eventSourceUrls(event.output);
+  const sources = urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- No sources available";
+  return `${event.event_date || "Date not available"}
 
-${description}
+${eventOutputText(event.output)}
 
 Sources:
 ${sources}
 
 Detected: ${timestamp}
-Event Group ID: ${event.event_group_id}`;
+Event ID: ${event.event_id}`;
 }
-async function handleExecutionFailed(payload) {
-  const { monitor_id } = payload.data;
-  const { company_record_id } = payload.data.metadata;
-  const errorMessage = payload.data.error?.message || "Unknown error";
-  try {
-    logInfo("Monitor execution failed", {
-      monitor_id,
-      company_record_id,
-      error_msg: errorMessage
-    });
-  } catch (error) {
-    logError("Failed to process execution.failed webhook", {
-      monitor_id,
-      company_record_id,
-      error_msg: error instanceof Error ? error.message : String(error)
-    });
-  }
-}
-var import_server15, webhookEventSchema, webhookMetadataSchema, webhookErrorSchema, webhookDataSchema, webhookPayloadSchema;
+var webhookEventSchema, webhookErrorSchema, webhookDataSchema, webhookPayloadSchema;
 var init_parallel_monitor_events_webhook = __esm({
   "src/webhooks/parallel-monitor-events.webhook.ts"() {
     "use strict";
-    import_server15 = __toESM(require_server());
     init_esm();
     init_create_note_server();
     init_get_company_server();
     init_schemas();
     init_update_company_server();
-    init_get_event_group_server();
+    init_api();
+    init_schema();
+    init_ensure_parallel_connection_server();
     init_format_monitor_event();
     init_logger();
     webhookEventSchema = external_exports.object({
       event_group_id: external_exports.string().optional()
-    });
-    webhookMetadataSchema = external_exports.object({
-      company_record_id: external_exports.string(),
-      company_name: external_exports.string(),
-      created_by: external_exports.string()
     });
     webhookErrorSchema = external_exports.object({
       message: external_exports.string(),
@@ -5989,9 +5685,11 @@ var init_parallel_monitor_events_webhook = __esm({
     });
     webhookDataSchema = external_exports.object({
       monitor_id: external_exports.string(),
-      event: webhookEventSchema.optional().nullable(),
+      event: external_exports.unknown().optional().nullable(),
       error: webhookErrorSchema.optional().nullable(),
-      metadata: webhookMetadataSchema
+      // Metadata is echoed back from monitor creation; treat it as loosely
+      // typed so payloads from monitors created elsewhere don't fail parsing.
+      metadata: external_exports.record(external_exports.string()).optional().nullable()
     });
     webhookPayloadSchema = external_exports.object({
       type: external_exports.enum([
@@ -6020,19 +5718,17 @@ async function connectionRemoved({
     const webhookId = await getWebhookHandlerId();
     if (webhookId) {
       try {
-        await (0, import_server16.deleteWebhookHandler)(webhookId);
+        await (0, import_server10.deleteWebhookHandler)(webhookId);
         logInfo("Webhook handler deleted successfully", {
           webhook_id: webhookId,
           action: "webhook_deleted"
         });
-        console.log(`\u2713 Webhook handler deleted: ${webhookId}`);
       } catch (error) {
         logWarn("Failed to delete webhook handler (may already be deleted)", {
           webhook_id: webhookId,
           error_msg: error instanceof Error ? error.message : String(error),
           action: "webhook_deletion_failed"
         });
-        console.warn(`\u26A0\uFE0F  Could not delete webhook handler ${webhookId}:`, error);
       }
     } else {
       logInfo("No webhook handler ID found in settings", {
@@ -6044,20 +5740,18 @@ async function connectionRemoved({
     logInfo("Workspace settings cleared", {
       action: "settings_cleared"
     });
-    console.log("\u2713 Parallel webhook configuration cleared");
   } catch (error) {
     logError("Error during connection removal cleanup", {
       error_msg: error instanceof Error ? error.message : String(error),
       action: "cleanup_error"
     });
-    console.error("\u274C Cleanup error (non-fatal):", error);
   }
 }
-var import_server16;
+var import_server10;
 var init_connection_removed_event = __esm({
   "src/events/connection-removed.event.ts"() {
     "use strict";
-    import_server16 = __toESM(require_server());
+    import_server10 = __toESM(require_server());
     init_logger();
     init_settings_helpers();
   }
@@ -6076,7 +5770,7 @@ async function connectionAdded({
       action: "register_webhook"
     });
     await ensureCompanyAttributes();
-    const webhook = await (0, import_server17.createWebhookHandler)({
+    const webhook = await (0, import_server11.createWebhookHandler)({
       fileName: "parallel-monitor-events"
       // WITHOUT .webhook.ts suffix
     });
@@ -6091,21 +5785,19 @@ async function connectionAdded({
       webhook_id: webhook.id,
       action: "settings_updated"
     });
-    console.log(`\u2713 Parallel webhook registered successfully: ${webhook.url}`);
   } catch (error) {
     logError("Failed to register webhook handler during connection setup", {
       error_msg: error instanceof Error ? error.message : String(error),
       action: "webhook_registration_failed"
     });
-    console.error("\u274C Webhook registration failed:", error);
     throw new Error("Failed to register webhook handler. Please contact support or try again.");
   }
 }
-var import_server17;
+var import_server11;
 var init_connection_added_event = __esm({
   "src/events/connection-added.event.ts"() {
     "use strict";
-    import_server17 = __toESM(require_server());
+    import_server11 = __toESM(require_server());
     init_ensure_company_attributes_server();
     init_logger();
     init_settings_helpers();
@@ -6130,7 +5822,7 @@ var settingsSchema = {
 };
 var app_settings_default = settingsSchema;
 
-// ../../../../private/var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-26293-43tU0g3bW8bh-.js
+// ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-28155-BkdkgOOZvvvA-.js
 registerSettingsSchema(app_settings_default);
 var modules = /* @__PURE__ */ new Map();
 var webhookModules = /* @__PURE__ */ new Map();
@@ -6139,17 +5831,13 @@ var workflowModules = /* @__PURE__ */ new Map();
 modules.set("utils/get-webhook-url.server", () => Promise.resolve().then(() => (init_get_webhook_url_server(), get_webhook_url_server_exports)));
 modules.set("utils/ensure-parallel-connection.server", () => Promise.resolve().then(() => (init_ensure_parallel_connection_server(), ensure_parallel_connection_server_exports)));
 modules.set("parallel/test-connection.server", () => Promise.resolve().then(() => (init_test_connection_server(), test_connection_server_exports)));
-modules.set("parallel/get-connection-info.server", () => Promise.resolve().then(() => (init_get_connection_info_server(), get_connection_info_server_exports)));
 modules.set("attio/update-company.server", () => Promise.resolve().then(() => (init_update_company_server(), update_company_server_exports)));
 modules.set("attio/get-company.server", () => Promise.resolve().then(() => (init_get_company_server(), get_company_server_exports)));
 modules.set("attio/find-company-by-monitor.server", () => Promise.resolve().then(() => (init_find_company_by_monitor_server(), find_company_by_monitor_server_exports)));
 modules.set("attio/ensure-company-attributes.server", () => Promise.resolve().then(() => (init_ensure_company_attributes_server(), ensure_company_attributes_server_exports)));
 modules.set("attio/create-note.server", () => Promise.resolve().then(() => (init_create_note_server(), create_note_server_exports)));
 modules.set("parallel/monitors/update-monitor.server", () => Promise.resolve().then(() => (init_update_monitor_server(), update_monitor_server_exports)));
-modules.set("parallel/monitors/get-monitor.server", () => Promise.resolve().then(() => (init_get_monitor_server(), get_monitor_server_exports)));
-modules.set("parallel/monitors/get-event-group.server", () => Promise.resolve().then(() => (init_get_event_group_server(), get_event_group_server_exports)));
 modules.set("parallel/monitors/delete-monitors.server", () => Promise.resolve().then(() => (init_delete_monitors_server(), delete_monitors_server_exports)));
-modules.set("parallel/monitors/create-monitor.server", () => Promise.resolve().then(() => (init_create_monitor_server(), create_monitor_server_exports)));
 modules.set("parallel/monitors/create-monitor-and-update-company.server", () => Promise.resolve().then(() => (init_create_monitor_and_update_company_server(), create_monitor_and_update_company_server_exports)));
 modules.set("parallel/monitors/create-bulk-monitors.server", () => Promise.resolve().then(() => (init_create_bulk_monitors_server(), create_bulk_monitors_server_exports)));
 modules.set("parallel/monitors/cancel-all-monitors.server", () => Promise.resolve().then(() => (init_cancel_all_monitors_server(), cancel_all_monitors_server_exports)));

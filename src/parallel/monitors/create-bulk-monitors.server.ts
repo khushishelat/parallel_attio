@@ -1,13 +1,11 @@
-import {getWorkspaceConnection, getUserConnection} from "attio/server"
-import {appendMonitorIds} from "../../attio/update-company.server"
 import getCompany from "../../attio/get-company.server"
 import {getTextValue} from "../../attio/schemas"
+import {appendMonitorIds} from "../../attio/update-company.server"
+import ensureParallelConnection from "../../utils/ensure-parallel-connection.server"
 import {logError, logInfo} from "../../utils/logger"
-import createMonitor from "./create-monitor.server"
+import {buildCreateMonitorRequest, createMonitor} from "./api"
+import type {Cadence} from "./schema"
 
-/**
- * Monitor template definitions
- */
 /**
  * Builds company context string for Parallel monitors
  * Includes company name and domain to help Parallel identify the right company
@@ -38,7 +36,7 @@ interface CreateBulkMonitorsParams {
     companyRecordIds: string[]
     selectedTemplates: string[]
     customQuery?: string
-    cadence: "hourly" | "daily" | "weekly" | "every_two_weeks"
+    cadence: Cadence
     webhookUrl: string
     createdBy: string
 }
@@ -62,31 +60,11 @@ export default async function createBulkMonitors(
     const {companyRecordIds, selectedTemplates, customQuery, cadence, webhookUrl, createdBy} =
         params
 
-    // Get API key from workspace or user connection
-    let workspaceConnection: {value?: string} | undefined
-    try {
-        workspaceConnection = getWorkspaceConnection()
-    } catch {
-        // No workspace connection
-    }
-
-    let userConnection: {value?: string} | undefined
-    try {
-        userConnection = getUserConnection()
-    } catch {
-        // No user connection
-    }
-
-    const apiKey = workspaceConnection?.value || userConnection?.value
-
-    if (!apiKey) {
-        throw new Error("Parallel API key not configured")
-    }
+    const apiKey = await ensureParallelConnection()
 
     const results: CreateBulkMonitorsResult["results"] = []
     let totalCreated = 0
 
-    // Process each company
     for (const companyRecordId of companyRecordIds) {
         const companyResult = {
             companyRecordId,
@@ -96,118 +74,71 @@ export default async function createBulkMonitors(
         }
 
         try {
-            // Fetch company details
             const company = await getCompany(companyRecordId)
             const companyName = getTextValue(company.values.name) || "Unknown Company"
             companyResult.companyName = companyName
 
-            // Extract company domains
             const domains =
                 company.values.domains
                     ?.filter((d) => d.active_until === null)
                     .map((d) => d.domain)
                     .filter(Boolean) || []
-            const primaryDomain = domains[0] || ""
-
-            // Build company context for Parallel
-            const companyContext = buildCompanyContext(companyName, primaryDomain)
+            const companyContext = buildCompanyContext(companyName, domains[0] || "")
 
             logInfo("Creating monitors for company", {
                 companyRecordId,
                 companyName,
-                domain: primaryDomain,
                 templateCount: selectedTemplates.length,
                 hasCustomQuery: !!customQuery,
             })
 
-            // Create monitors for each selected template
+            // One monitor per selected template, plus an optional custom query
+            const queries: Array<{label: string; query: string}> = []
             for (const templateKey of selectedTemplates) {
                 const templateFunc = MONITOR_TEMPLATES[templateKey]
                 if (!templateFunc) {
                     companyResult.errors.push(`Unknown template: ${templateKey}`)
                     continue
                 }
-
-                try {
-                    const templateQuery = templateFunc(companyName)
-                    const query = companyContext + templateQuery
-                    const response = await createMonitor(
-                        {
-                            query,
-                            cadence,
-                            webhook: {
-                                url: webhookUrl,
-                                event_types: [
-                                    "monitor.event.detected",
-                                    "monitor.execution.completed",
-                                    "monitor.execution.failed",
-                                ],
-                            },
-                            metadata: {
-                                company_record_id: companyRecordId,
-                                company_name: companyName,
-                                created_by: createdBy,
-                            },
-                        },
-                        apiKey
-                    )
-
-                    companyResult.monitorIds.push(response.monitor_id)
-                    totalCreated++
-
-                    logInfo("Monitor created from template", {
-                        companyRecordId,
-                        templateKey,
-                        monitorId: response.monitor_id,
-                    })
-                } catch (error) {
-                    const errorMsg = `Failed to create ${templateKey} monitor: ${error instanceof Error ? error.message : String(error)}`
-                    companyResult.errors.push(errorMsg)
-                    logError("Failed to create monitor from template", {
-                        companyRecordId,
-                        templateKey,
-                        error_msg: error instanceof Error ? error.message : String(error),
-                    })
-                }
+                queries.push({
+                    label: templateKey,
+                    query: companyContext + templateFunc(companyName),
+                })
+            }
+            if (customQuery && customQuery.trim().length > 0) {
+                queries.push({label: "custom", query: companyContext + customQuery})
             }
 
-            // Create custom query monitor if provided
-            if (customQuery && customQuery.trim().length > 0) {
+            for (const {label, query} of queries) {
                 try {
-                    const query = companyContext + customQuery
                     const response = await createMonitor(
-                        {
+                        buildCreateMonitorRequest({
                             query,
                             cadence,
-                            webhook: {
-                                url: webhookUrl,
-                                event_types: [
-                                    "monitor.event.detected",
-                                    "monitor.execution.completed",
-                                    "monitor.execution.failed",
-                                ],
-                            },
+                            webhookUrl,
                             metadata: {
-                                company_record_id: companyRecordId,
+                                record_id: companyRecordId,
                                 company_name: companyName,
                                 created_by: createdBy,
                             },
-                        },
+                        }),
                         apiKey
                     )
 
                     companyResult.monitorIds.push(response.monitor_id)
                     totalCreated++
 
-                    logInfo("Monitor created from custom query", {
+                    logInfo("Monitor created", {
                         companyRecordId,
+                        template: label,
                         monitorId: response.monitor_id,
                     })
                 } catch (error) {
-                    const errorMsg = `Failed to create custom monitor: ${error instanceof Error ? error.message : String(error)}`
+                    const errorMsg = `Failed to create ${label} monitor: ${error instanceof Error ? error.message : String(error)}`
                     companyResult.errors.push(errorMsg)
-                    logError("Failed to create monitor from custom query", {
+                    logError("Failed to create monitor", {
                         companyRecordId,
+                        template: label,
                         error_msg: error instanceof Error ? error.message : String(error),
                     })
                 }
@@ -219,11 +150,6 @@ export default async function createBulkMonitors(
                     await appendMonitorIds({
                         recordId: companyRecordId,
                         monitorIds: companyResult.monitorIds,
-                    })
-
-                    logInfo("Updated company with monitor IDs", {
-                        companyRecordId,
-                        monitorCount: companyResult.monitorIds.length,
                     })
                 } catch (error) {
                     const errorMsg = `Failed to update company with monitor IDs: ${error instanceof Error ? error.message : String(error)}`

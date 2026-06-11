@@ -1,13 +1,15 @@
-import {ATTIO_API_TOKEN, getUserConnection, getWorkspaceConnection} from "attio/server"
+import {ATTIO_API_TOKEN} from "attio/server"
 import {attioCompanySchema, getTextValue} from "../../attio/schemas"
 import updateCompany from "../../attio/update-company.server"
-import {logError, logInfo, logWarn} from "../../utils/logger"
+import ensureParallelConnection from "../../utils/ensure-parallel-connection.server"
+import {logError, logInfo} from "../../utils/logger"
+import {type CancelStatus, cancelMonitor} from "./api"
 
 interface CancelResult {
     monitorId: string
     companyName: string
     companyRecordId: string
-    status: "cancelled" | "failed" | "not_found"
+    status: CancelStatus
     error?: string
 }
 
@@ -23,27 +25,7 @@ export default async function cancelAllMonitors(): Promise<{
 }> {
     logInfo("Starting bulk monitor cancellation")
 
-    // Get API key
-    let apiKey: string | undefined
-    try {
-        const workspaceConn = getWorkspaceConnection()
-        apiKey = workspaceConn?.value
-    } catch {
-        // No workspace connection
-    }
-
-    if (!apiKey) {
-        try {
-            const userConn = getUserConnection()
-            apiKey = userConn?.value
-        } catch {
-            // No user connection
-        }
-    }
-
-    if (!apiKey) {
-        throw new Error("Parallel API key not configured")
-    }
+    const apiKey = await ensureParallelConnection()
 
     // Fetch all companies (we'll filter for monitor IDs in code)
     const companiesResponse = await fetch(
@@ -72,7 +54,6 @@ export default async function cancelAllMonitors(): Promise<{
     const results: CancelResult[] = []
     let companiesWithMonitors = 0
 
-    // Process each company
     for (const companyData of companies) {
         try {
             const company = attioCompanySchema.parse(companyData)
@@ -80,13 +61,11 @@ export default async function cancelAllMonitors(): Promise<{
             const monitorIdsValue = getTextValue(company.values.pws_monitor_id) || ""
 
             if (!monitorIdsValue) {
-                // Skip companies without monitor IDs
                 continue
             }
 
             companiesWithMonitors++
 
-            // Parse comma-separated monitor IDs
             const monitorIds = monitorIdsValue
                 .split(",")
                 .map((id) => id.trim())
@@ -94,7 +73,6 @@ export default async function cancelAllMonitors(): Promise<{
 
             logInfo(`Processing ${monitorIds.length} monitors for company: ${companyName}`)
 
-            // Cancel each monitor
             for (const monitorId of monitorIds) {
                 const cancelResult = await cancelMonitor(monitorId, apiKey)
 
@@ -148,53 +126,5 @@ export default async function cancelAllMonitors(): Promise<{
         totalCancelled,
         totalFailed,
         totalNotFound,
-    }
-}
-
-/**
- * Cancels a single monitor via Parallel API
- */
-async function cancelMonitor(
-    monitorId: string,
-    apiKey: string
-): Promise<{status: "cancelled" | "failed" | "not_found"; error?: string}> {
-    try {
-        const response = await fetch(`https://api.parallel.ai/v1alpha/monitors/${monitorId}`, {
-            method: "DELETE",
-            headers: {
-                "x-api-key": apiKey,
-                "Content-Type": "application/json",
-            },
-        })
-
-        if (response.status === 404) {
-            logWarn("Monitor not found (may already be deleted)", {monitorId})
-            return {status: "not_found"}
-        }
-
-        if (!response.ok) {
-            const errorBody = await response.text().catch(() => "Unknown error")
-            logError("Failed to cancel monitor", {
-                monitorId,
-                status: response.status,
-                error: errorBody,
-            })
-            return {
-                status: "failed",
-                error: `HTTP ${response.status}: ${errorBody}`,
-            }
-        }
-
-        logInfo("Monitor cancelled successfully", {monitorId})
-        return {status: "cancelled"}
-    } catch (error) {
-        logError("Error cancelling monitor", {
-            monitorId,
-            error_msg: error instanceof Error ? error.message : String(error),
-        })
-        return {
-            status: "failed",
-            error: error instanceof Error ? error.message : String(error),
-        }
     }
 }

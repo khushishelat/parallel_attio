@@ -1,4 +1,5 @@
 import {ATTIO_API_TOKEN} from "attio/server"
+import {logError} from "../utils/logger"
 
 interface CreateNoteParams {
     recordId: string
@@ -14,11 +15,6 @@ export default async function createNote({
     title,
     content,
 }: CreateNoteParams): Promise<void> {
-    console.log("Creating note on company:", {
-        recordId,
-        title,
-    })
-
     try {
         const response = await fetch("https://api.attio.com/v2/notes", {
             method: "POST",
@@ -44,20 +40,15 @@ export default async function createNote({
                 errorBody = {statusText: response.statusText}
             }
 
-            console.error("❌ Failed to create note:", {
-                status: response.status,
-                statusText: response.statusText,
-                errorBody,
-            })
-
             throw new Error(
                 `Failed to create note (${response.status}): ${JSON.stringify(errorBody)}`
             )
         }
-
-        console.log("✓ Note created successfully")
     } catch (error) {
-        console.error("Failed to create note:", error)
+        logError("Failed to create note", {
+            company_record_id: recordId,
+            error_msg: error instanceof Error ? error.message : String(error),
+        })
         throw error
     }
 }

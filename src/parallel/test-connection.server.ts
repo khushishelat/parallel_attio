@@ -1,4 +1,4 @@
-import {getWorkspaceConnection, getUserConnection} from "attio/server"
+import {getUserConnection, getWorkspaceConnection} from "attio/server"
 import {logError, logInfo} from "../utils/logger"
 
 interface ConnectionTestResult {
@@ -60,7 +60,7 @@ export default async function testConnection(): Promise<ConnectionTestResult> {
     // Step 2: Test the API key with a simple request
     try {
         // We'll just try to hit the base API endpoint to verify auth
-        const response = await fetch("https://api.parallel.ai/v1alpha/monitors", {
+        const response = await fetch("https://api.parallel.ai/v1/monitors", {
             method: "GET",
             headers: {
                 "x-api-key": connection.value,
