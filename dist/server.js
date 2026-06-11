@@ -4797,6 +4797,7 @@ async function createNote({
         data: {
           title,
           content,
+          format: "markdown",
           parent_object: "companies",
           parent_record_id: recordId
         }
@@ -5472,33 +5473,22 @@ function formatMonitorEvent(event, detectionTimeISO) {
   const sources = urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- none provided";
   return [
     `### Event Date: ${event.event_date || "unknown"}`,
-    `Detected: ${detectionTimeISO}`,
-    `EventID: ${event.event_id}`,
     "",
     eventOutputText(event.output),
     "",
     "Sources:",
     sources,
     "",
-    "---",
-    ""
+    `Detected: ${detectionTimeISO}`,
+    `EventID: ${event.event_id}`
   ].join("\n");
+}
+function formatEventGroup(events, detectionTimeISO) {
+  return events.map((event) => formatMonitorEvent(event, detectionTimeISO)).join("\n\n---\n\n");
 }
 function dedupeExists(current, eventId) {
   if (!current) return false;
   return current.includes(`EventID: ${eventId}`);
-}
-function prependEventBlock(existingNews, newBlock) {
-  const MAX_SIZE = 200 * 1024;
-  const combined = newBlock + (existingNews || "");
-  if (combined.length <= MAX_SIZE) {
-    return combined;
-  }
-  const truncated = combined.substring(0, MAX_SIZE);
-  return `${truncated}
-
-[... truncated; oldest entries archived elsewhere ]
-`;
 }
 var init_format_monitor_event = __esm({
   "src/utils/format-monitor-event.ts"() {
@@ -5615,10 +5605,10 @@ async function handleEventDetected(payload) {
     if (newEvents.length === 0) {
       return;
     }
-    const combinedBlock = newEvents.map((event) => formatMonitorEvent(event, payload.timestamp)).join("");
+    const content = formatEventGroup(newEvents, payload.timestamp);
     await updateCompany({
       recordId: company.id.record_id,
-      newsUpdates: prependEventBlock(currentNews, combinedBlock),
+      newsUpdates: content,
       lastNewsCheck: (/* @__PURE__ */ new Date()).toISOString().split("T")[0]
       // YYYY-MM-DD
     });
@@ -5626,7 +5616,7 @@ async function handleEventDetected(payload) {
       await createNote({
         recordId: company.id.record_id,
         title: `[Monitor Event] ${event_group_id}`,
-        content: newEvents.map((event) => formatNoteContent(event, payload.timestamp)).join("\n\n---\n\n")
+        content
       });
     } catch (error) {
       logError("Failed to create note for events", {
@@ -5649,19 +5639,6 @@ async function handleEventDetected(payload) {
     });
   }
 }
-function formatNoteContent(event, timestamp) {
-  const urls = eventSourceUrls(event.output);
-  const sources = urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- No sources available";
-  return `${event.event_date || "Date not available"}
-
-${eventOutputText(event.output)}
-
-Sources:
-${sources}
-
-Detected: ${timestamp}
-Event ID: ${event.event_id}`;
-}
 var webhookEventSchema, webhookErrorSchema, webhookDataSchema, webhookPayloadSchema;
 var init_parallel_monitor_events_webhook = __esm({
   "src/webhooks/parallel-monitor-events.webhook.ts"() {
@@ -5672,7 +5649,6 @@ var init_parallel_monitor_events_webhook = __esm({
     init_schemas();
     init_update_company_server();
     init_api();
-    init_schema();
     init_ensure_parallel_connection_server();
     init_format_monitor_event();
     init_logger();
@@ -5822,7 +5798,7 @@ var settingsSchema = {
 };
 var app_settings_default = settingsSchema;
 
-// ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-28155-BkdkgOOZvvvA-.js
+// ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-57806-hREbXoHwkzm3-.js
 registerSettingsSchema(app_settings_default);
 var modules = /* @__PURE__ */ new Map();
 var webhookModules = /* @__PURE__ */ new Map();

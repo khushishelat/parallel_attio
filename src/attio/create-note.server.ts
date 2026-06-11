@@ -26,6 +26,7 @@ export default async function createNote({
                 data: {
                     title,
                     content,
+                    format: "markdown",
                     parent_object: "companies",
                     parent_record_id: recordId,
                 },

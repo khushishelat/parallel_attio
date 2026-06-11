@@ -4,9 +4,9 @@ import getCompany from "../attio/get-company.server"
 import {type AttioCompany, getTextValue} from "../attio/schemas"
 import updateCompany from "../attio/update-company.server"
 import {getEventGroupEvents} from "../parallel/monitors/api"
-import {eventOutputText, eventSourceUrls, type MonitorEvent} from "../parallel/monitors/schema"
+import type {MonitorEvent} from "../parallel/monitors/schema"
 import ensureParallelConnection from "../utils/ensure-parallel-connection.server"
-import {dedupeExists, formatMonitorEvent, prependEventBlock} from "../utils/format-monitor-event"
+import {dedupeExists, formatEventGroup} from "../utils/format-monitor-event"
 import {logError, logInfo, logWarn} from "../utils/logger"
 
 /**
@@ -180,13 +180,13 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             return
         }
 
-        const combinedBlock = newEvents
-            .map((event) => formatMonitorEvent(event, payload.timestamp))
-            .join("")
+        // The note history is the durable feed; News Updates mirrors the
+        // latest execution's content so both always read the same.
+        const content = formatEventGroup(newEvents, payload.timestamp)
 
         await updateCompany({
             recordId: company.id.record_id,
-            newsUpdates: prependEventBlock(currentNews, combinedBlock),
+            newsUpdates: content,
             lastNewsCheck: new Date().toISOString().split("T")[0], // YYYY-MM-DD
         })
 
@@ -194,9 +194,7 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             await createNote({
                 recordId: company.id.record_id,
                 title: `[Monitor Event] ${event_group_id}`,
-                content: newEvents
-                    .map((event) => formatNoteContent(event, payload.timestamp))
-                    .join("\n\n---\n\n"),
+                content,
             })
         } catch (error) {
             // Don't fail the whole webhook if note creation fails
@@ -220,23 +218,4 @@ async function handleEventDetected(payload: WebhookPayload): Promise<void> {
             error_msg: error instanceof Error ? error.message : String(error),
         })
     }
-}
-
-/**
- * Formats event data into Note content
- */
-function formatNoteContent(event: MonitorEvent, timestamp: string): string {
-    const urls = eventSourceUrls(event.output)
-    const sources =
-        urls.length > 0 ? urls.map((u) => `- ${u}`).join("\n") : "- No sources available"
-
-    return `${event.event_date || "Date not available"}
-
-${eventOutputText(event.output)}
-
-Sources:
-${sources}
-
-Detected: ${timestamp}
-Event ID: ${event.event_id}`
 }

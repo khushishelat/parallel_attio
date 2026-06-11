@@ -5132,7 +5132,7 @@
   };
   var app_settings_default = settingsSchema;
 
-  // ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-28155-IH0yucW0GVxQ-.js
+  // ../../var/folders/_r/sbwsglk12rb7g7gxhv60fmx80000gp/T/tmp-57806-ePGZjoWqXf1d-.js
   registerSettingsSchema(app_settings_default);
   var recordActions = app?.record?.actions;
   var bulkRecordActions = app?.record?.bulkActions;

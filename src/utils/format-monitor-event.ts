@@ -1,7 +1,9 @@
 import {eventOutputText, eventSourceUrls, type MonitorEvent} from "../parallel/monitors/schema"
 
 /**
- * Formats a monitor event into a structured Markdown block
+ * Formats a monitor event into a structured Markdown block.
+ * Used for both the company note and the News Updates attribute,
+ * which carry identical content per execution.
  */
 export function formatMonitorEvent(event: MonitorEvent, detectionTimeISO: string): string {
     const urls = eventSourceUrls(event.output)
@@ -9,17 +11,22 @@ export function formatMonitorEvent(event: MonitorEvent, detectionTimeISO: string
 
     return [
         `### Event Date: ${event.event_date || "unknown"}`,
-        `Detected: ${detectionTimeISO}`,
-        `EventID: ${event.event_id}`,
         "",
         eventOutputText(event.output),
         "",
         "Sources:",
         sources,
         "",
-        "---",
-        "",
+        `Detected: ${detectionTimeISO}`,
+        `EventID: ${event.event_id}`,
     ].join("\n")
+}
+
+/**
+ * Formats all new events from one execution into a single Markdown document.
+ */
+export function formatEventGroup(events: MonitorEvent[], detectionTimeISO: string): string {
+    return events.map((event) => formatMonitorEvent(event, detectionTimeISO)).join("\n\n---\n\n")
 }
 
 /**
@@ -29,24 +36,4 @@ export function formatMonitorEvent(event: MonitorEvent, detectionTimeISO: string
 export function dedupeExists(current: string | null | undefined, eventId: string): boolean {
     if (!current) return false
     return current.includes(`EventID: ${eventId}`)
-}
-
-/**
- * Prepends new event blocks to existing news updates
- * Handles truncation if content exceeds ~200KB
- */
-export function prependEventBlock(
-    existingNews: string | null | undefined,
-    newBlock: string
-): string {
-    const MAX_SIZE = 200 * 1024 // 200KB
-    const combined = newBlock + (existingNews || "")
-
-    if (combined.length <= MAX_SIZE) {
-        return combined
-    }
-
-    // Truncate to MAX_SIZE and add a note
-    const truncated = combined.substring(0, MAX_SIZE)
-    return `${truncated}\n\n[... truncated; oldest entries archived elsewhere ]\n`
 }
